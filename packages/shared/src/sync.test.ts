@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  activeLine,
+  applyCommand,
+  bestOffset,
+  driftAction,
+  newRoom,
+  nextAdvanceAt,
+  positionMs,
+  sampleFromPing,
+  type RoomState,
+} from "./index";
+
+const tracks = [
+  { slug: "a", durationMs: 100_000 },
+  { slug: "b", durationMs: 60_000 },
+];
+
+function lobby(): RoomState {
+  return newRoom("ABCD", "host");
+}
+
+function apply(s: RoomState, cmd: Parameters<typeof applyCommand>[1], actor: string, now: number): RoomState {
+  const r = applyCommand(s, cmd, actor, now);
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+}
+
+describe("clock", () => {
+  it("recovers the offset from a symmetric round trip", () => {
+    // Client clock is 5000 ms behind the server. One way takes 40 ms.
+    const sentAt = 1000;
+    const serverMs = 1040 + 5000;
+    const receivedAt = 1080;
+    const s = sampleFromPing(sentAt, receivedAt, serverMs);
+    expect(s.rtt).toBe(80);
+    expect(s.offset).toBeCloseTo(5000, 5);
+  });
+
+  it("trusts the lowest round trip", () => {
+    expect(bestOffset([{ rtt: 200, offset: 4900 }, { rtt: 30, offset: 5000 }, { rtt: 90, offset: 5100 }])).toBe(5000);
+  });
+
+  it("keeps simulated clients within 150 ms of each other despite skew and jitter", () => {
+    const serverNow = 1_000_000;
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const state = { status: "playing" as const, anchorServerMs: serverNow - 20_000, anchorMediaMs: 0 };
+    const positions = Array.from({ length: 20 }, () => {
+      const skew = Math.round((rand() - 0.5) * 20_000);
+      const samples = Array.from({ length: 8 }, () => {
+        const up = 20 + rand() * 120;
+        const down = 20 + rand() * 120;
+        const sentAt = serverNow + skew - 5000;
+        const serverAtReply = sentAt - skew + up;
+        return sampleFromPing(sentAt, sentAt + up + down, serverAtReply);
+      });
+      const clientNow = serverNow + skew;
+      return positionMs(state, clientNow + bestOffset(samples));
+    });
+    expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(150);
+  });
+});
+
+describe("lines and drift", () => {
+  const starts = [1000, 5000, 9000];
+  it("finds the active line", () => {
+    expect(activeLine(starts, 0)).toBe(-1);
+    expect(activeLine(starts, 1000)).toBe(0);
+    expect(activeLine(starts, 8999)).toBe(1);
+    expect(activeLine(starts, 99999)).toBe(2);
+  });
+
+  it("ignores small drift, nudges rate for medium, seeks for large", () => {
+    expect(driftAction(50)).toEqual({ kind: "none" });
+    expect(driftAction(150)).toEqual({ kind: "rate", rate: 0.97 });
+    expect(driftAction(-150)).toEqual({ kind: "rate", rate: 1.03 });
+    expect(driftAction(-400)).toEqual({ kind: "seek" });
+  });
+});
+
+describe("room state machine", () => {
+  it("rejects commands from guests", () => {
+    const r = applyCommand(lobby(), { k: "start" }, "guest", 0);
+    expect(r.ok).toBe(false);
+  });
+
+  it("starts, pauses at the right position and resumes", () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = apply(s, { k: "start" }, "host", 1000);
+    expect(positionMs(s, 4000)).toBe(3000);
+    s = apply(s, { k: "pause" }, "host", 4000);
+    expect(s.anchorMediaMs).toBe(3000);
+    expect(positionMs(s, 99_000)).toBe(3000);
+    s = apply(s, { k: "play" }, "host", 10_000);
+    expect(positionMs(s, 12_000)).toBe(5000);
+  });
+
+  it("keeps the current track when the setlist is reordered during playback", () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = apply(s, { k: "start" }, "host", 0);
+    s = apply(s, { k: "setlist", setlist: [tracks[1]!, tracks[0]!] }, "host", 10_000);
+    expect(s.index).toBe(1);
+    expect(positionMs(s, 10_000)).toBe(10_000);
+  });
+
+  it("schedules the hand over after the track plus the gap and ends after the last track", () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = apply(s, { k: "start" }, "host", 0);
+    expect(nextAdvanceAt(s)).toBe(100_000 + 4000);
+    s = apply(s, { k: "next" }, "system", 104_000);
+    expect(s.index).toBe(1);
+    s = apply(s, { k: "next" }, "system", 170_000);
+    expect(s.status).toBe("ended");
+  });
+
+  it("lets helpers control playback but not guests", () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = { ...s, coHosts: ["helper"] };
+    expect(applyCommand(s, { k: "start" }, "guest", 0).ok).toBe(false);
+    s = apply(s, { k: "start" }, "helper", 0);
+    expect(s.status).toBe("playing");
+  });
+
+  it("prev restarts the track after three seconds and goes back before that", () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = apply(s, { k: "start" }, "host", 0);
+    s = apply(s, { k: "next" }, "host", 1000);
+    s = apply(s, { k: "prev" }, "host", 9000);
+    expect(s.index).toBe(1);
+    s = apply(s, { k: "prev" }, "host", 10_000);
+    expect(s.index).toBe(0);
+  });
+});

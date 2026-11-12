@@ -1,0 +1,40 @@
+// Copies content/aartis and any local audio into apps/web/public so Vite and the Worker can serve them.
+// Audio comes from media/*.mp3, which is git-ignored. A fork without audio still builds and shows lyrics.
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const src = join(root, "content", "aartis");
+const out = join(root, "apps", "web", "public", "content");
+const mediaSrc = join(root, "media");
+const mediaOut = join(root, "apps", "web", "public", "media");
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const aartis = [];
+for (const slug of readdirSync(src).sort()) {
+  const metaPath = join(src, slug, "meta.json");
+  if (!existsSync(metaPath)) continue;
+  mkdirSync(join(out, slug), { recursive: true });
+  for (const f of ["meta.json", "lyrics.hi.txt", "lyrics.roman.txt", "timings.json"]) {
+    if (existsSync(join(src, slug, f))) cpSync(join(src, slug, f), join(out, slug, f));
+  }
+  aartis.push(JSON.parse(readFileSync(metaPath, "utf8")));
+}
+writeFileSync(join(out, "index.json"), JSON.stringify({ aartis }));
+console.log(`content: ${aartis.length} aartis`);
+
+rmSync(mediaOut, { recursive: true, force: true });
+if (existsSync(mediaSrc)) {
+  mkdirSync(mediaOut, { recursive: true });
+  let n = 0;
+  for (const f of readdirSync(mediaSrc).filter((f) => f.endsWith(".mp3"))) {
+    cpSync(join(mediaSrc, f), join(mediaOut, f));
+    n++;
+  }
+  console.log(`media: ${n} files`);
+} else {
+  console.log("media: none (lyrics only)");
+}

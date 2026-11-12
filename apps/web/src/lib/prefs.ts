@@ -1,0 +1,49 @@
+import { useCallback, useEffect, useState } from "react";
+
+export type Theme = "light" | "dark" | "black";
+export type Script = "hi" | "roman" | "both";
+
+export interface Prefs {
+  size: number;
+  bold: boolean;
+  theme: Theme;
+  script: Script;
+  offsetMs: number;
+  audio: boolean;
+}
+
+/** Lyric font sizes in rem, from compact phone reading to a TV across the room. */
+export const SIZES = [1.15, 1.4, 1.7, 2.05, 2.5, 3.0, 3.7];
+
+const KEY = "aarti-prefs";
+const DEFAULTS: Prefs = { size: 2, bold: false, theme: "light", script: "both", offsetMs: 0, audio: false };
+
+function read(): Prefs {
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return { ...DEFAULTS, theme: prefersDark ? "dark" : "light", ...stored };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+/** Reading preferences live on the device and never travel through the room. */
+export function usePrefs() {
+  const [prefs, setPrefs] = useState<Prefs>(read);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = prefs.theme;
+    root.style.setProperty("--lyric-size", `${SIZES[prefs.size] ?? 1.7}rem`);
+    root.style.setProperty("--lyric-weight", prefs.bold ? "800" : "500");
+    try {
+      localStorage.setItem(KEY, JSON.stringify(prefs));
+    } catch {
+      // NOTE: Storage can be blocked in private browsing, and the preferences simply last for the session.
+    }
+  }, [prefs]);
+
+  const update = useCallback((patch: Partial<Prefs>) => setPrefs((p) => ({ ...p, ...patch })), []);
+  return { prefs, update };
+}

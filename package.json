@@ -1,0 +1,20 @@
+{
+  "name": "aarti-sangam",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Synchronised aarti lyrics for the whole family, on every device.",
+  "type": "module",
+  "scripts": {
+    "sync-content": "node scripts/sync-content.mjs",
+    "build": "pnpm sync-content && pnpm --filter @aarti/web build",
+    "dev:worker": "pnpm --filter @aarti/worker dev",
+    "dev:web": "pnpm --filter @aarti/web dev",
+    "test": "pnpm --filter @aarti/shared test",
+    "typecheck": "pnpm -r typecheck",
+    "deploy": "pnpm build && pnpm --filter @aarti/worker deploy"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

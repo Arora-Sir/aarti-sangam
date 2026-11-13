@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { TRACK_GAP_MS, type AartiContent, type AartiMeta, type Command } from "@aarti/shared";
+import { MAX_RATE, MIN_RATE, TRACK_GAP_MS, type AartiContent, type AartiMeta, type Command } from "@aarti/shared";
 import type { RoomConn } from "../lib/useRoom";
 import { SIZES, type Prefs, type Script, type Theme } from "../lib/prefs";
 import { durationOf, loadAarti } from "../lib/content";
@@ -20,6 +20,7 @@ interface Props {
 }
 
 const UNDO_MS = 7000;
+const TOOLS_HIDE_MS = 8000;
 const THEMES: Theme[] = ["white", "light", "dark", "black"];
 const SCRIPTS: Script[] = ["both", "hi", "roman"];
 
@@ -90,7 +91,7 @@ function LyricsView({ content, live, script, onSeekLine }: LyricsProps) {
         })}
       </div>
       {detached && (
-        <button type="button" onClick={() => setDetached(false)} className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded-full bg-accent px-5 py-2 text-base font-extrabold text-on-accent shadow-lg">
+        <button type="button" onClick={() => setDetached(false)} className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-accent px-5 py-2 text-base font-extrabold text-on-accent shadow-lg">
           Back to live
         </button>
       )}
@@ -150,7 +151,18 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
     if (start !== undefined) jump("Jumped to another line", { k: "seek", ms: Math.max(0, Math.round(start * 1000) - 150) });
   };
   const nextAarti = () => jump("Skipped to the next aarti", { k: "next" });
-  const prevAarti = () => jump("Went back", { k: "prev" });
+  const prevAarti = () => jump(liveRef.current.posMs > 3000 ? "Restarted this aarti" : "Went to the previous aarti", { k: "prev" });
+
+  // Reading buttons fold away while the aarti plays so the lyrics get the room. Transport stays, and any touch on the footer brings them back.
+  const [tools, setTools] = useState(true);
+  const [poke, setPoke] = useState(0);
+  const status = room?.status;
+  useEffect(() => {
+    if (status !== "playing" || menu) return setTools(true);
+    if (!tools) return;
+    const id = setTimeout(() => setTools(false), TOOLS_HIDE_MS);
+    return () => clearTimeout(id);
+  }, [status, menu, tools, poke]);
 
   // Keyboard shortcuts. Transport keys only act for the host and helpers, reading keys act for everyone.
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -200,7 +212,8 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
   const playing = room.status === "playing";
   const ended = room.status === "ended";
   const inGap = playing && live.posMs > duration;
-  const gapLeft = Math.max(0, Math.ceil((duration + TRACK_GAP_MS - live.posMs) / 1000));
+  const speed = room.rate ?? 1;
+  const gapLeft = Math.max(0, Math.ceil((duration + TRACK_GAP_MS - live.posMs) / 1000 / speed));
   const fraction = duration > 0 ? Math.min(1, Math.max(0, live.posMs / duration)) : 0;
 
   const seekBar = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -270,6 +283,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
               </button>
             )}
             {inGap && upcoming && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-center text-sm font-semibold text-accent shadow">Next: {upcoming.titleHi} in {gapLeft}s</div>}
+            {speed !== 1 && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-sm font-extrabold text-accent shadow">Speed {speed}x</div>}
             {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">{conn.isController ? "Paused" : "Paused by host"}</div>}
             {conn.error && <div role="alert" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent shadow">{conn.error}</div>}
             {audio.blocked && prefs.audio && (
@@ -278,10 +292,10 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
           </div>
         </div>
 
-        <footer className="border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1">
+        <footer onPointerDown={() => setPoke((n) => n + 1)} className="border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1">
           {/* NOTE: On phones the transport sits on its own row above the corner controls because one row of nine buttons overflows 375 px. */}
           <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-2 short:flex-nowrap">
-            <TextControls prefs={prefs} update={update} />
+            <div className={tools ? "contents" : "hidden"}><TextControls prefs={prefs} update={update} /></div>
             {conn.isController && (
               <div className="order-first flex w-full items-center justify-center gap-2 sm:order-none sm:w-auto short:order-none short:w-auto">
                 <IconButton label="Previous aarti" onClick={prevAarti}><Icon name="prev" /></IconButton>
@@ -289,10 +303,16 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
                 <IconButton label="Next aarti" onClick={nextAarti}><Icon name="next" /></IconButton>
               </div>
             )}
-            <div className="flex flex-1 gap-1.5 sm:flex-none sm:gap-2">
+            <div className={tools ? "flex flex-1 gap-1.5 sm:flex-none sm:gap-2" : "hidden"}>
               <ViewControls prefs={prefs} update={update} onAudio={toggleAudio} />
               <IconButton label="Menu" className="flex-1 sm:flex-none" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>
             </div>
+            {!tools && (
+              <button type="button" aria-label="Show text, theme and menu buttons" onClick={() => setTools(true)} className="order-last flex h-8 w-full items-center justify-center gap-1 rounded-full border border-line bg-surface text-sm font-semibold text-dim short:w-auto short:px-3">
+                <Icon name="chevronUp" size={18} />
+                Controls
+              </button>
+            )}
           </div>
         </footer>
       </section>
@@ -323,6 +343,19 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
                   {offline.saved.length > 0 && !offline.busy && (
                     <button type="button" onClick={() => void offline.clear()} className="mt-2 text-sm font-semibold text-dim underline">Remove saved audio</button>
                   )}
+                </div>
+              )}
+              {conn.isController && (
+                <div className="rounded-2xl border border-line bg-surface p-3">
+                  <label className="flex items-center justify-between text-lg font-semibold" htmlFor="speed">
+                    Playback speed
+                    <span className="tabular-nums text-dim">{speed}x</span>
+                  </label>
+                  <input id="speed" type="range" min={MIN_RATE} max={MAX_RATE} step={0.5} value={speed} onChange={(e) => conn.send({ k: "rate", rate: Number(e.target.value) })} className="mt-2 w-full accent-[var(--accent)]" />
+                  <div className="mt-1 flex items-center justify-between text-sm text-dim">
+                    <span>Moves everyone together. Use it to check lyrics against the audio.</span>
+                    {speed !== 1 && <button type="button" onClick={() => conn.send({ k: "rate", rate: 1 })} className="font-semibold underline">Reset</button>}
+                  </div>
                 </div>
               )}
               <div className="rounded-2xl border border-line bg-surface p-3">

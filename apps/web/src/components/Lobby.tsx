@@ -49,6 +49,7 @@ export function Lobby({ conn, code, all, prefs, update }: Props) {
             <span className="text-lg font-semibold tabular-nums">{conn.peers}</span>
           </div>
           <ShareButton conn={conn} code={code} label />
+          <ViewControls prefs={prefs} update={update} script={false} />
         </div>
       </header>
 
@@ -63,13 +64,12 @@ export function Lobby({ conn, code, all, prefs, update }: Props) {
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2">
           {conn.isController ? (
-            <button type="button" disabled={selected.length === 0} onClick={() => conn.send({ k: "start" })} className="h-12 min-w-0 flex-1 rounded-2xl bg-accent px-5 text-lg font-extrabold text-on-accent disabled:opacity-40 ">
+            <button type="button" disabled={selected.length === 0} onClick={() => conn.send({ k: "start" })} className="h-14 min-w-0 flex-1 rounded-2xl bg-accent px-5 text-lg font-extrabold text-on-accent disabled:opacity-40 ">
               Start pooja
             </button>
           ) : (
             <span className="min-w-0 flex-1 text-center text-dim">Host will start soon</span>
           )}
-          <ViewControls prefs={prefs} update={update} script={false} />
         </div>
       </div>
       {conn.error && <div role="alert" className="fixed left-1/2 top-4 -translate-x-1/2 rounded-xl bg-accent px-4 py-2 font-semibold text-on-accent">{conn.error}</div>}

@@ -26,7 +26,7 @@ interface Attachment {
 const IDLE_EXPIRY_MS = 12 * 60 * 60 * 1000;
 const MAX_MESSAGE_BYTES = 8 * 1024;
 
-const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto"]);
+const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto", "rate"]);
 
 function parse(raw: string | ArrayBuffer): ClientMsg | null {
   if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return null;

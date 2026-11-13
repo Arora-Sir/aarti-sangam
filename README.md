@@ -13,7 +13,8 @@ Aarti Sangam keeps a whole family reading the same aarti line at the same moment
 - A compact landscape layout, an on-screen clock for the fullscreen installed app, and a status bar that follows the chosen theme.
 - Optional audio on each device, held to the shared clock, for relatives who are not in the room.
 - An installable app that keeps lyrics available offline after the first visit, plus a menu option to save the audio on a device for offline playback.
-- A local timing studio at `/studio/<slug>` to fix any line by tapping along to the audio or nudging it by a tenth of a second.
+- - Host playback speed slider for checking lyrics against the audio. `MAX_RATE` in `packages/shared/src/protocol.ts` caps it, and is meant to be 2 for a public release.
+A local timing studio at `/studio/<slug>` to fix any line by tapping along to the audio or nudging it by a tenth of a second.
 
 ## Not done yet
 

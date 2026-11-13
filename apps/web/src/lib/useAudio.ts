@@ -56,12 +56,14 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
       }
       if (a.paused) {
         a.currentTime = expectedMs / 1000;
+        a.playbackRate = room.rate ?? 1;
         a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
         return;
       }
       const action = driftAction(a.currentTime * 1000 - expectedMs);
       if (action.kind === "seek") a.currentTime = expectedMs / 1000;
-      a.playbackRate = action.kind === "rate" ? action.rate : 1;
+      const base = room.rate ?? 1;
+      a.playbackRate = action.kind === "rate" ? base * action.rate : base;
     }, 400);
     return () => clearInterval(timer);
   }, [enabled, room, slug, durationMs, serverNow]);

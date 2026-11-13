@@ -1,4 +1,4 @@
-import { TRACK_GAP_MS, type Command, type RoomState } from "./protocol";
+import { MAX_RATE, MIN_RATE, TRACK_GAP_MS, type Command, type RoomState } from "./protocol";
 
 export interface ClockSample {
   rtt: number;
@@ -17,8 +17,8 @@ export function bestOffset(samples: ClockSample[]): number {
   return samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)).offset;
 }
 
-export function positionMs(s: Pick<RoomState, "status" | "anchorServerMs" | "anchorMediaMs">, serverNow: number): number {
-  return s.status === "playing" ? s.anchorMediaMs + (serverNow - s.anchorServerMs) : s.anchorMediaMs;
+export function positionMs(s: Pick<RoomState, "status" | "anchorServerMs" | "anchorMediaMs" | "rate">, serverNow: number): number {
+  return s.status === "playing" ? s.anchorMediaMs + (serverNow - s.anchorServerMs) * (s.rate ?? 1) : s.anchorMediaMs;
 }
 
 /** Index of the last line whose start is at or before posMs, or -1 before the first line. */
@@ -55,7 +55,7 @@ export function currentDuration(s: RoomState): number {
 /** Server time at which a playing track should hand over to the next one, or null when nothing is scheduled. */
 export function nextAdvanceAt(s: RoomState): number | null {
   if (s.status !== "playing") return null;
-  return s.anchorServerMs + (currentDuration(s) - s.anchorMediaMs) + TRACK_GAP_MS;
+  return s.anchorServerMs + (currentDuration(s) + TRACK_GAP_MS - s.anchorMediaMs) / (s.rate ?? 1);
 }
 
 export type Reduced = { ok: true; state: RoomState } | { ok: false; error: string };
@@ -95,6 +95,12 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
     case "seek":
       if (state.status === "lobby") return fail("Start the pooja first");
       return bump({ anchorServerMs: now, anchorMediaMs: Math.max(0, Math.min(cmd.ms, dur)), status: state.status === "ended" ? "paused" : state.status });
+    case "rate": {
+      if (!Number.isFinite(cmd.rate)) return fail("Invalid speed");
+      const rate = Math.min(MAX_RATE, Math.max(MIN_RATE, cmd.rate));
+      // NOTE: Re-anchoring at the current position keeps everyone on the same spot when the speed changes.
+      return bump({ rate, anchorServerMs: now, anchorMediaMs: state.status === "playing" ? Math.min(pos, dur + TRACK_GAP_MS) : state.anchorMediaMs });
+    }
     case "next":
     case "prev":
     case "goto": {

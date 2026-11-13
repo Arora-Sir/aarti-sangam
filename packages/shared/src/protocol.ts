@@ -19,6 +19,8 @@ export interface RoomState {
   hostId: string | null;
   coHosts: string[];
   version: number;
+  // NOTE: Playback speed. Absent in rooms created before speed existed, which means 1.
+  rate?: number;
 }
 
 export type Command =
@@ -29,7 +31,8 @@ export type Command =
   | { k: "seek"; ms: number }
   | { k: "next" }
   | { k: "prev" }
-  | { k: "goto"; index: number };
+  | { k: "goto"; index: number }
+  | { k: "rate"; rate: number };
 
 export type ClientMsg =
   | { t: "join"; id: string; hostToken?: string; helperToken?: string }
@@ -46,3 +49,7 @@ export type ServerMsg =
 
 /** Silence between the end of one aarti and the start of the next. */
 export const TRACK_GAP_MS = 4000;
+
+// NOTE: Fast playback is for checking lyric timing by ear. Set this to 2 for the public release.
+export const MAX_RATE = 10;
+export const MIN_RATE = 0.5;

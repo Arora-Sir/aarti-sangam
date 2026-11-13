@@ -71,7 +71,18 @@ describe("lines and drift", () => {
     expect(activeLine(starts, 99999)).toBe(2);
   });
 
-  it("ignores small drift, nudges rate for medium, seeks for large", () => {
+  it("runs the clock faster and hands over sooner at a higher rate", () => {
+  const base = { ...newRoom("ABCDE", "h"), setlist: [{ slug: "a", durationMs: 60_000 }], status: "playing" as const, hostId: "h", anchorServerMs: 1000, anchorMediaMs: 0 };
+  const fast = applyCommand(base, { k: "rate", rate: 4 }, "h", 11_000);
+  expect(fast.ok && fast.state.anchorMediaMs).toBe(10_000);
+  if (!fast.ok) return;
+  expect(positionMs(fast.state, 16_000)).toBe(30_000);
+  expect(nextAdvanceAt(fast.state)).toBe(11_000 + (64_000 - 10_000) / 4);
+  expect(applyCommand(base, { k: "rate", rate: 999 }, "h", 2000).ok).toBe(true);
+  expect(applyCommand(base, { k: "rate", rate: 2 }, "guest", 2000).ok).toBe(false);
+});
+
+it("ignores small drift, nudges rate for medium, seeks for large", () => {
     expect(driftAction(50)).toEqual({ kind: "none" });
     expect(driftAction(150)).toEqual({ kind: "rate", rate: 0.97 });
     expect(driftAction(-150)).toEqual({ kind: "rate", rate: 1.03 });

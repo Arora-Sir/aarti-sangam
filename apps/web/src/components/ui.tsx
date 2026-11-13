@@ -13,6 +13,7 @@ const PATHS: Record<string, string> = {
   x: "M6 6l12 12M18 6 6 18",
   copy: "M9 9h10v10H9zM5 15V5h10",
   check: "M5 12l5 5L20 7",
+  page: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4",
   qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4",
 };
 

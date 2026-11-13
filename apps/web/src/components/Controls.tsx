@@ -6,10 +6,10 @@ interface Props {
   update: (p: Partial<Prefs>) => void;
 }
 
-const THEMES: Theme[] = ["light", "dark", "black"];
+const THEMES: Theme[] = ["white", "light", "dark", "black"];
 const SCRIPTS: Script[] = ["both", "hi", "roman"];
 const SCRIPT_LABEL: Record<Script, string> = { both: "अ+A", hi: "अ", roman: "A" };
-const THEME_LABEL: Record<Theme, string> = { light: "Light", dark: "Dark", black: "Black" };
+const THEME_LABEL: Record<Theme, string> = { white: "White", light: "Light", dark: "Dark", black: "Black" };
 
 const next = <T,>(list: T[], v: T): T => list[(list.indexOf(v) + 1) % list.length] as T;
 
@@ -37,7 +37,7 @@ export function ViewControls({ prefs, update, onAudio, script = true }: Props & 
   return (
     <div className="flex flex-1 gap-1.5 sm:flex-none sm:gap-2">
       <IconButton className="flex-1 sm:flex-none" label={`Theme: ${THEME_LABEL[prefs.theme]}. Tap to change`} onClick={() => update({ theme: next(THEMES, prefs.theme) })}>
-        <Icon name={prefs.theme === "light" ? "sun" : prefs.theme === "dark" ? "moon" : "contrast"} />
+        <Icon name={prefs.theme === "white" ? "page" : prefs.theme === "light" ? "sun" : prefs.theme === "dark" ? "moon" : "contrast"} />
       </IconButton>
       {script && (
         <IconButton className="flex-1 sm:flex-none" label="Change script" onClick={() => update({ script: next(SCRIPTS, prefs.script) })}>

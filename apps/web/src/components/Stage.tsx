@@ -20,7 +20,7 @@ interface Props {
 }
 
 const UNDO_MS = 7000;
-const THEMES: Theme[] = ["light", "dark", "black"];
+const THEMES: Theme[] = ["white", "light", "dark", "black"];
 const SCRIPTS: Script[] = ["both", "hi", "roman"];
 
 function opacityFor(d: number): number {
@@ -270,7 +270,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
               </button>
             )}
             {inGap && upcoming && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-center text-sm font-semibold text-accent shadow">Next: {upcoming.titleHi} in {gapLeft}s</div>}
-            {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">Paused by host</div>}
+            {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">{conn.isController ? "Paused" : "Paused by host"}</div>}
             {conn.error && <div role="alert" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent shadow">{conn.error}</div>}
             {audio.blocked && prefs.audio && (
               <button type="button" onClick={audio.unlock} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Tap to enable audio</button>

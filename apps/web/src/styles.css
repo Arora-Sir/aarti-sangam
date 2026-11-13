@@ -31,6 +31,17 @@
   --accent-soft: #f6dcc2;
   --on-accent: #ffffff;
 }
+/* Pure white for the brightest rooms and the sharpest contrast on dim phones. */
+:root[data-theme="white"] {
+  --bg: #ffffff;
+  --surface: #f4f1ea;
+  --fg: #1a140c;
+  --dim: #6f6454;
+  --line: #e4ded0;
+  --accent: #a8480a;
+  --accent-soft: #fbe6d2;
+  --on-accent: #ffffff;
+}
 :root[data-theme="dark"] {
   --bg: #1b1712;
   --surface: #26211a;

@@ -34,6 +34,14 @@ async function serveMedia(req: Request, env: Env, url: URL): Promise<Response> {
   return new Response(buf.slice(start, end + 1), { status: 206, headers });
 }
 
+/** Compares two strings without leaking where they differ. */
+function same(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -42,7 +50,10 @@ export default {
     const url = new URL(req.url);
     const stubFor = (code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
 
+    if (url.pathname === "/api/config") return json({ passcode: !!env.FAMILY_PASSCODE });
+
     if (url.pathname === "/api/room" && req.method === "POST") {
+      if (env.FAMILY_PASSCODE && !same(req.headers.get("x-passcode") ?? "", env.FAMILY_PASSCODE)) return json({ error: "passcode" }, 401);
       const code = makeCode();
       const hostToken = crypto.randomUUID();
       await stubFor(code).fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, hostToken }) });

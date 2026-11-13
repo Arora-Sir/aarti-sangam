@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 const CACHE = "aarti-audio";
+// NOTE: Files a person adds from their own phone live in a separate cache, so Remove saved audio never deletes them.
+const OWN = "aarti-own-audio";
 const keyFor = (slug: string) => `/media/${slug}.mp3`;
 
 /**
@@ -10,8 +12,38 @@ const keyFor = (slug: string) => `/media/${slug}.mp3`;
  */
 export async function savedAudioUrl(slug: string): Promise<string | null> {
   if (!("caches" in window)) return null;
-  const hit = await (await caches.open(CACHE)).match(keyFor(slug));
+  const hit = (await (await caches.open(OWN)).match(keyFor(slug))) ?? (await (await caches.open(CACHE)).match(keyFor(slug)));
   return hit ? URL.createObjectURL(await hit.blob()) : null;
+}
+
+/** Stores a file the person chose on this device. It never leaves the device. */
+export async function importAudio(slug: string, file: File): Promise<void> {
+  await (await caches.open(OWN)).put(keyFor(slug), new Response(file, { headers: { "content-type": file.type || "audio/mpeg" } }));
+}
+
+export async function removeImported(slug: string): Promise<void> {
+  await (await caches.open(OWN)).delete(keyFor(slug));
+}
+
+async function slugsIn(name: string): Promise<string[]> {
+  if (!("caches" in window)) return [];
+  const keys = await (await caches.open(name)).keys();
+  return keys.map((r) => /\/media\/(.+)\.mp3$/.exec(new URL(r.url).pathname)?.[1]).filter((s): s is string => !!s);
+}
+
+/** Slugs that have audio on this device, from either cache. */
+export function useLocalAudio() {
+  const [slugs, setSlugs] = useState<string[]>([]);
+  const [own, setOwn] = useState<string[]>([]);
+  const refresh = useCallback(async () => {
+    const [a, b] = await Promise.all([slugsIn(OWN), slugsIn(CACHE)]);
+    setOwn(a);
+    setSlugs([...new Set([...a, ...b])].sort());
+  }, []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return { slugs, own, refresh };
 }
 
 export function useOfflineAudio(slugs: string[], code: string) {

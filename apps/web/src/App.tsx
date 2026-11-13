@@ -6,6 +6,7 @@ import { useRoom } from "./lib/useRoom";
 import { Lobby } from "./components/Lobby";
 import { Stage } from "./components/Stage";
 import { Icon } from "./components/ui";
+import { CreditsSheet } from "./components/Credits";
 import { Studio } from "./Studio";
 
 import { REPO_URL } from "./config";
@@ -18,12 +19,25 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsPasscode, setNeedsPasscode] = useState(false);
+  const [passcode, setPasscode] = useState(() => localStorage.getItem("aarti-passcode") ?? "");
+  const [credits, setCredits] = useState<AartiMeta[] | null>(null);
+
+  useEffect(() => {
+    fetch("/api/config").then((r) => r.json() as Promise<{ passcode: boolean }>).then((c) => setNeedsPasscode(c.passcode)).catch(() => undefined);
+  }, []);
 
   const create = async () => {
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch("/api/room", { method: "POST" });
+      const r = await fetch("/api/room", { method: "POST", headers: passcode ? { "x-passcode": passcode } : {} });
+      if (r.status === 401) {
+        setError("That family passcode is not right.");
+        setBusy(false);
+        return;
+      }
+      localStorage.setItem("aarti-passcode", passcode);
       const { code: c, hostToken } = (await r.json()) as { code: string; hostToken: string };
       localStorage.setItem(`aarti-host-${c}`, hostToken);
       onOpen(c);
@@ -48,7 +62,10 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
         </ul>
       </div>
       <div className="rise relative flex flex-col gap-3" style={{ animationDelay: "0.12s" }}>
-        <button type="button" disabled={busy} onClick={create} className="h-14 rounded-2xl bg-accent text-xl font-extrabold text-on-accent shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60">
+        {needsPasscode && (
+          <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password" autoComplete="off" aria-label="Family passcode" placeholder="Family passcode to host" className="h-12 rounded-2xl border border-line bg-surface px-4 text-center text-lg font-semibold" />
+        )}
+        <button type="button" disabled={busy || (needsPasscode && !passcode)} onClick={create} className="h-14 rounded-2xl bg-accent text-xl font-extrabold text-on-accent shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60">
           {busy ? "Creating room" : "Host a pooja"}
         </button>
         <form
@@ -70,11 +87,12 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
         </a>
         <p className="text-center text-sm text-dim">Free and open source. A star helps other families find it.</p>
         <nav className="flex justify-center gap-5 text-sm font-semibold text-dim">
-          <a className="underline-offset-4 hover:underline" href={`${REPO_URL}/blob/main/CREDITS.md`} target="_blank" rel="noreferrer">Credits</a>
+          <button type="button" className="underline-offset-4 hover:underline" onClick={() => void loadIndex().then((i) => setCredits(i.aartis))}>Credits</button>
           <a className="underline-offset-4 hover:underline" href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer">Contribute</a>
           <a className="underline-offset-4 hover:underline" href={`${REPO_URL}/issues/new/choose`} target="_blank" rel="noreferrer">Fix a lyric</a>
         </nav>
       </footer>
+      {credits && <CreditsSheet all={credits} onClose={() => setCredits(null)} />}
     </main>
   );
 }

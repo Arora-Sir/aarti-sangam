@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AartiMeta } from "@aarti/shared";
 import type { RoomConn } from "../lib/useRoom";
 import type { Prefs } from "../lib/prefs";
@@ -6,6 +6,8 @@ import { durationOf } from "../lib/content";
 import { Setlist } from "./Setlist";
 import { ShareButton } from "./Share";
 import { PeopleButton } from "./People";
+import { CreditsSheet } from "./Credits";
+import { AudioFilesSheet } from "./AudioFiles";
 import { ViewControls } from "./Controls";
 import { fmtLong } from "./ui";
 
@@ -20,6 +22,8 @@ interface Props {
 export function Lobby({ conn, code, all, prefs, update }: Props) {
   const room = conn.room;
   const seeded = useRef(false);
+  const [credits, setCredits] = useState(false);
+  const [files, setFiles] = useState(false);
   const selected = room?.setlist.map((t) => t.slug) ?? [];
   const bySlug = new Map(all.map((m) => [m.slug, m]));
 
@@ -58,6 +62,12 @@ export function Lobby({ conn, code, all, prefs, update }: Props) {
         </span>
       </div>
       <Setlist all={all} selected={selected} canEdit={conn.isController} onChange={push} />
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setFiles(true)} className="h-12 rounded-2xl border border-line bg-surface text-base font-semibold">My audio</button>
+        <button type="button" onClick={() => setCredits(true)} className="h-12 rounded-2xl border border-line bg-surface text-base font-semibold">Credits</button>
+      </div>
+      {credits && <CreditsSheet all={all} onClose={() => setCredits(false)} />}
+      {files && <AudioFilesSheet all={all} onClose={() => setFiles(false)} onChanged={() => undefined} />}
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-bg/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2">

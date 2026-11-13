@@ -47,8 +47,11 @@ The script runs the latest yt-dlp through `uvx`. An older installed yt-dlp retur
 
 The build records whether any audio shipped. With no audio, the app is lyrics only and the audio buttons and the offline save card disappear. Run two deployments from the same code.
 
-1. **Public lyrics-only site.** `pnpm run deploy:public` builds with `--no-audio`, so even a `media/` folder full of files is left out. Use it with your own `wrangler.custom.jsonc` as described above.
-2. **Private family site.** Copy `apps/worker/wrangler.family.example.jsonc` to `apps/worker/wrangler.family.jsonc`, set your hostname, put the `.mp3` files in `media/` and run `pnpm run deploy:family`. The file is git-ignored. Pick a hostname one level below your domain, for example `aartifamily.example.com`, because the free certificate covers only one level.
+1. **Public lyrics-only site.** Copy `apps/worker/wrangler.public.example.jsonc` to `apps/worker/wrangler.public.jsonc` (git-ignored) and set your hostname. `pnpm run deploy:public` builds with `--no-audio`, so even a `media/` folder full of files is left out.
+2. **Private family site.** Copy `apps/worker/wrangler.family.example.jsonc` to `apps/worker/wrangler.family.jsonc` (git-ignored), set your hostname, put the `.mp3` files in `media/` and run `pnpm run deploy:family`. The build asks search engines to skip this site. Pick a hostname one level below your domain, for example `aartifamily.example.com`, because the free certificate covers only one level.
+3. **Family passcode (optional).** Run `pnpm --filter @aarti/worker exec wrangler secret put FAMILY_PASSCODE -c wrangler.family.jsonc` and type a passcode when asked. Opening a room then needs the passcode. Relatives joining with a room code never need it.
+
+Anyone can also add recordings they already own from their own phone with Menu, My audio. The files stay on that phone and the server never sees them. The lyrics are timed to the recordings listed in Credits, so a different recording of the same aarti drifts.
 
 Share the family link only with people you trust, because the recordings belong to their owners. Both sites are separate Workers with their own rooms.
 

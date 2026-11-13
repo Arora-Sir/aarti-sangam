@@ -1,4 +1,5 @@
 // Copy this file to wrangler.family.jsonc (git-ignored), set your own hostname, then run pnpm run deploy:family.
+// Set a passcode with: pnpm --filter @aarti/worker exec wrangler secret put FAMILY_PASSCODE -c wrangler.family.jsonc
 // The family deployment is a second Worker with its own name, its own rooms and its own audio.
 {
   "$schema": "node_modules/wrangler/config-schema.json",

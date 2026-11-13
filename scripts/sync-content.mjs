@@ -44,3 +44,14 @@ if (noAudio) {
 }
 // NOTE: The index records whether audio shipped, so a lyrics-only deployment hides the audio controls.
 writeFileSync(join(out, "index.json"), JSON.stringify({ aartis, hasAudio }));
+
+// NOTE: A private family site asks search engines to skip it. The Worker serves these static files straight from the assets layer.
+const publicDir = join(root, "apps", "web", "public");
+if (process.argv.includes("--noindex")) {
+  writeFileSync(join(publicDir, "robots.txt"), ["User-agent: *", "Disallow: /", ""].join("\n"));
+  writeFileSync(join(publicDir, "_headers"), ["/*", "  X-Robots-Tag: noindex, nofollow", ""].join("\n"));
+  console.log("search engines: asked to skip this site (--noindex)");
+} else {
+  rmSync(join(publicDir, "robots.txt"), { force: true });
+  rmSync(join(publicDir, "_headers"), { force: true });
+}

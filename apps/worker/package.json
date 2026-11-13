@@ -8,6 +8,7 @@
     "deploy": "wrangler deploy",
     "deploy:custom": "wrangler deploy -c wrangler.custom.jsonc",
     "deploy:family": "wrangler deploy -c wrangler.family.jsonc",
+    "deploy:public": "wrangler deploy -c wrangler.public.jsonc",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

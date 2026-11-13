@@ -38,7 +38,8 @@ Every device measures its clock offset to the room, so each one computes the sam
 | A people button that lists who is connected by role | A helper link so one relative can share control |
 | Simple mode with only lyrics and big buttons | Keyboard shortcuts such as Space, arrows and Z |
 | Installable app, offline lyrics, a screen wake lock and a connection banner | A local timing studio at `/studio/<slug>` to fix any line |
-| Optional audio held to the shared clock | Ten aartis and bhajans from a family playlist |
+| A Credits sheet with a YouTube link for every recording | Ten aartis and bhajans from a family playlist |
+| Audio from files on your own phone, held to the shared clock | A family passcode to open rooms on a private site |
 
 ## Quick start
 
@@ -56,7 +57,7 @@ The repository never contains recordings, and the recommended public deployment 
 
 | Deployment | Audio | Command |
 | --- | --- | --- |
-| Public site | None. The audio controls are hidden | `pnpm run deploy:public` |
+| Public site | None. Visitors can add their own files on their own phone | `pnpm run deploy:public` |
 | Private family site | Your own files from `media/` | `pnpm run deploy:family` |
 
 [docs/SETUP.md](docs/SETUP.md) explains how to set up each one, including a prompt you can give an AI agent if you are not a developer.

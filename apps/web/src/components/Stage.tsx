@@ -5,11 +5,13 @@ import { SIZES, type Prefs, type Script, type Theme } from "../lib/prefs";
 import { durationOf, loadAarti } from "../lib/content";
 import { useLive, type Live } from "../lib/useLive";
 import { useAudio } from "../lib/useAudio";
-import { useOfflineAudio } from "../lib/offline";
+import { useLocalAudio, useOfflineAudio } from "../lib/offline";
 import { TextControls, ViewControls } from "./Controls";
 import { Setlist } from "./Setlist";
 import { ShareButton } from "./Share";
 import { PeopleButton } from "./People";
+import { CreditsSheet } from "./Credits";
+import { AudioFilesSheet } from "./AudioFiles";
 import { useWakeLock } from "../lib/useWakeLock";
 import { Clock, Icon, IconButton, fmt } from "./ui";
 
@@ -112,6 +114,8 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
   const [menu, setMenu] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [timingOpen, setTimingOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
+  const [audioFilesOpen, setAudioFilesOpen] = useState(false);
   useWakeLock(!!room);
   const [content, setContent] = useState<AartiContent | null>(null);
   const track = room?.setlist[room.index];
@@ -131,7 +135,10 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
   const setOffset = (ms: number) => (sharedOffset && conn.isController ? conn.send({ k: "offset", ms, shared: true }) : update({ offsetMs: ms }));
   const live = useLive(conn, content?.timings, effOffset);
   const duration = track?.durationMs ?? 0;
-  const audio = useAudio(conn, code, track?.slug, duration, prefs.audio && hasAudio);
+  const local = useLocalAudio();
+  // NOTE: Audio is available from the server on a family deployment, or from files on this device anywhere.
+  const audioReady = hasAudio || local.slugs.length > 0;
+  const audio = useAudio(conn, code, track?.slug, duration, prefs.audio && audioReady, hasAudio, local.slugs.join(","));
   const offline = useOfflineAudio(room?.setlist.map((t) => t.slug) ?? [], code);
 
   const toggleAudio = () => {
@@ -210,7 +217,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
     if (k === "b") return act(() => update({ bold: !prefs.bold }));
     if (k === "t") return act(() => update({ theme: THEMES[(THEMES.indexOf(prefs.theme) + 1) % THEMES.length] as Theme }));
     if (k === "s") return act(() => update({ script: SCRIPTS[(SCRIPTS.indexOf(prefs.script) + 1) % SCRIPTS.length] as Script }));
-    if (k === "a" && hasAudio) return act(toggleAudio);
+    if (k === "a" && audioReady) return act(toggleAudio);
     if (k === "m") return act(() => setMenu((v) => !v));
     if (k === "escape") setMenu(false);
   };
@@ -355,7 +362,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
                   <div className="flex gap-2 pt-2 sm:contents">
                     <TextControls prefs={prefs} update={update} />
                     <div className="flex flex-[4] gap-1.5 sm:order-3 sm:flex-none sm:gap-2">
-                      <ViewControls prefs={prefs} update={update} onAudio={hasAudio ? toggleAudio : undefined} />
+                      <ViewControls prefs={prefs} update={update} onAudio={audioReady ? toggleAudio : undefined} />
                       <IconButton label="Menu" className="flex-1 sm:flex-none" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>
                     </div>
                   </div>
@@ -365,6 +372,9 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
           </div>
         </footer>
       </section>
+
+      {creditsOpen && <CreditsSheet all={all} onClose={() => setCreditsOpen(false)} />}
+      {audioFilesOpen && <AudioFilesSheet all={all} onClose={() => setAudioFilesOpen(false)} onChanged={() => void local.refresh()} />}
 
       {timingOpen && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/30 sm:items-center" onClick={() => setTimingOpen(false)}>
@@ -448,6 +458,10 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
                   )}
                 </div>
               )}
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => { setMenu(false); setAudioFilesOpen(true); }} className="h-12 rounded-2xl border border-line bg-surface text-lg font-semibold">My audio</button>
+                <button type="button" onClick={() => { setMenu(false); setCreditsOpen(true); }} className="h-12 rounded-2xl border border-line bg-surface text-lg font-semibold">Credits</button>
+              </div>
               <label className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
                 <span>
                   <span className="block text-lg font-semibold">Simple mode</span>

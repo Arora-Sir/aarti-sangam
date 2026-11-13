@@ -1,0 +1,21 @@
+// Copy this file to wrangler.public.jsonc (git-ignored), set your own hostname, then run pnpm run deploy:public.
+// The public deployment is lyrics only. The build leaves audio out and the audio controls stay hidden unless a visitor adds their own file.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aarti-sangam-demo",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "aartidemo.example.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/ws/*", "/media/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }]
+}

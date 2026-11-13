@@ -13,6 +13,8 @@ import {
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
   ASSETS: Fetcher;
+  /** When set, creating a room needs this passcode. Joining a room never does. */
+  FAMILY_PASSCODE?: string;
 }
 
 interface Secrets {

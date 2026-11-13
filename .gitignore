@@ -37,6 +37,9 @@ apps/web/public/media/
 # Personal deployment config with a private hostname
 apps/worker/wrangler.custom.jsonc
 apps/worker/wrangler.family.jsonc
+apps/worker/wrangler.public.jsonc
 
 # Intermediate PDF-order backups written by tools/resequence.py
 content/aartis/*/lyrics.pdf-order.txt
+apps/web/public/robots.txt
+apps/web/public/_headers

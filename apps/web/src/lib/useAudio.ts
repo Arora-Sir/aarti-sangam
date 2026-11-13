@@ -4,7 +4,7 @@ import type { RoomConn } from "./useRoom";
 import { savedAudioUrl } from "./offline";
 
 /** Plays the current track on this device and holds it to the shared clock using the drift ladder. */
-export function useAudio(conn: RoomConn, code: string, slug: string | undefined, durationMs: number, enabled: boolean) {
+export function useAudio(conn: RoomConn, code: string, slug: string | undefined, durationMs: number, enabled: boolean, serverAudio: boolean, localKey: string) {
   const el = useRef<HTMLAudioElement | null>(null);
   const [blocked, setBlocked] = useState(false);
   const nudging = useRef(false);
@@ -34,13 +34,16 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     void savedAudioUrl(slug).then((local) => {
       if (cancelled) return;
       blobUrl = local;
-      a.src = local ?? `/media/${slug}.mp3?room=${code}`;
+      // NOTE: A lyrics-only deployment has no server audio, so a track with no file on this device stays silent.
+      if (local) a.src = local;
+      else if (serverAudio) a.src = `/media/${slug}.mp3?room=${code}`;
+      else a.removeAttribute("src");
     });
     return () => {
       cancelled = true;
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [slug, code]);
+  }, [slug, code, serverAudio, localKey]);
 
   useEffect(() => {
     const a = el.current;
@@ -50,7 +53,7 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
       return;
     }
     const timer = setInterval(() => {
-      if (!room || !slug) return;
+      if (!room || !slug || !a.getAttribute("src")) return;
       const expectedMs = positionMs(room, serverNow());
       if (room.status !== "playing" || expectedMs < 0 || expectedMs >= durationMs) {
         if (!a.paused) a.pause();

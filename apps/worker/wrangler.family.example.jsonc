@@ -1,0 +1,22 @@
+// Copy this file to wrangler.family.jsonc (git-ignored), set your own hostname, then run pnpm run deploy:family.
+// The family deployment is a second Worker with its own name, its own rooms and its own audio.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aarti-sangam-family",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // NOTE: workers.dev would put the handle of your Cloudflare account in the address, so it stays off.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "aartifamily.example.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/ws/*", "/media/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }]
+}

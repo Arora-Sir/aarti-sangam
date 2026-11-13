@@ -2,6 +2,19 @@
 
 This guide takes a fresh clone to a running room, then to a deployment on your own free Cloudflare account. Everything is verified on Windows 11. macOS and Linux use the same commands with the usual path changes.
 
+## Easiest path for a family
+
+You do not need to be a developer, but you do need an AI coding agent such as Claude Code, because it runs the commands. These steps give your family a private site with its own songs.
+
+1. Create a free account at cloudflare.com. If you own a domain, add it to Cloudflare. A domain is optional for testing.
+2. Install Node.js 22 or newer from nodejs.org, then run `npm install -g pnpm` in a terminal.
+3. Download this repository (the green Code button on GitHub, then Download ZIP) and unzip it. Open the folder in your AI agent.
+4. Put your `.mp3` files in the `media/` folder. The file name must match the slug of the aarti, for example `01-ganesh.mp3`.
+5. Ask the agent to follow the prompt in "Not a developer?" below. It will log you in to Cloudflare in your browser, build and deploy.
+6. Open the address it prints, press Host a pooja and send the room link to your family.
+
+To add your own aartis, ask the agent to follow [ADD_AARTI.md](ADD_AARTI.md) with a YouTube link. The agent writes the lyrics files, aligns the timing and shows you what changed.
+
 ## Prerequisites
 
 - Node.js 22 or newer and pnpm 10 or newer.
@@ -29,6 +42,23 @@ python tools/fetch.py
 ```
 
 The script runs the latest yt-dlp through `uvx`. An older installed yt-dlp returns HTTP 403 from YouTube, which is why it is not used directly. Run the script with your system Python, not the `tools/.venv` interpreter, because the venv leaks into the `uvx` child process and breaks it.
+
+## Lyrics only and private audio
+
+The build records whether any audio shipped. With no audio, the app is lyrics only and the audio buttons and the offline save card disappear. Run two deployments from the same code.
+
+1. **Public lyrics-only site.** `pnpm run deploy:public` builds with `--no-audio`, so even a `media/` folder full of files is left out. Use it with your own `wrangler.custom.jsonc` as described above.
+2. **Private family site.** Copy `apps/worker/wrangler.family.example.jsonc` to `apps/worker/wrangler.family.jsonc`, set your hostname, put the `.mp3` files in `media/` and run `pnpm run deploy:family`. The file is git-ignored. Pick a hostname one level below your domain, for example `aartifamily.example.com`, because the free certificate covers only one level.
+
+Share the family link only with people you trust, because the recordings belong to their owners. Both sites are separate Workers with their own rooms.
+
+### Not a developer?
+
+Give an AI coding agent this prompt in the repository folder, and answer its questions.
+
+```text
+Read docs/SETUP.md. Deploy the public lyrics-only site with pnpm run deploy:public. Then create apps/worker/wrangler.family.jsonc from the example with my hostname, put my audio files in media/, and deploy the private family site with pnpm run deploy:family. Never commit media, tokens or wrangler.family.jsonc.
+```
 
 A room without audio still shows synchronised lyrics. The audio toggle on each device only matters where files exist.
 

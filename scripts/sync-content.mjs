@@ -23,11 +23,14 @@ for (const slug of readdirSync(src).sort()) {
   }
   aartis.push(JSON.parse(readFileSync(metaPath, "utf8")));
 }
-writeFileSync(join(out, "index.json"), JSON.stringify({ aartis }));
 console.log(`content: ${aartis.length} aartis`);
 
+let hasAudio = false;
 rmSync(mediaOut, { recursive: true, force: true });
-if (existsSync(mediaSrc)) {
+const noAudio = process.argv.includes("--no-audio");
+if (noAudio) {
+  console.log("media: skipped (--no-audio), lyrics only");
+} else if (existsSync(mediaSrc)) {
   mkdirSync(mediaOut, { recursive: true });
   let n = 0;
   for (const f of readdirSync(mediaSrc).filter((f) => f.endsWith(".mp3"))) {
@@ -35,6 +38,9 @@ if (existsSync(mediaSrc)) {
     n++;
   }
   console.log(`media: ${n} files`);
+  hasAudio = n > 0;
 } else {
   console.log("media: none (lyrics only)");
 }
+// NOTE: The index records whether audio shipped, so a lyrics-only deployment hides the audio controls.
+writeFileSync(join(out, "index.json"), JSON.stringify({ aartis, hasAudio }));

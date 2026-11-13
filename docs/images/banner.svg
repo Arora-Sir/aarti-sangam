@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="Aarti Sangam banner">
+  <title>Aarti Sangam</title>
+  <rect width="1200" height="300" rx="24" fill="#1b1712"/>
+  <circle cx="1010" cy="150" r="170" fill="#3d2c14" opacity="0.6"/>
+  <circle cx="1010" cy="150" r="110" fill="#f2a13b" opacity="0.18"/>
+  <rect x="80" y="196" width="340" height="14" rx="7" fill="#3a3326"/>
+  <rect x="80" y="196" width="210" height="14" rx="7" fill="#f2a13b"/>
+  <text x="80" y="128" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="700" fill="#f3e9d6">Aarti Sangam</text>
+  <text x="80" y="170" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#a09279">One screen of lyrics for the whole family, in step with the aarti.</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#f3e9d6">
+    <rect x="80" y="236" width="150" height="38" rx="19" fill="#26211a" stroke="#3a3326"/>
+    <text x="104" y="262">Scan to join</text>
+    <rect x="244" y="236" width="170" height="38" rx="19" fill="#26211a" stroke="#3a3326"/>
+    <text x="266" y="262">Lyrics in step</text>
+    <rect x="428" y="236" width="170" height="38" rx="19" fill="#26211a" stroke="#3a3326"/>
+    <text x="450" y="262">Works offline</text>
+  </g>
+</svg>

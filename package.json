@@ -12,7 +12,10 @@
     "test": "pnpm --filter @aarti/shared test",
     "typecheck": "pnpm -r typecheck",
     "deploy": "pnpm build && pnpm --filter @aarti/worker run deploy",
-    "deploy:custom": "pnpm build && pnpm --filter @aarti/worker run deploy:custom"
+    "deploy:custom": "pnpm build && pnpm --filter @aarti/worker run deploy:custom",
+    "build:public": "node scripts/sync-content.mjs --no-audio && pnpm --filter @aarti/web build",
+    "deploy:public": "pnpm build:public && pnpm --filter @aarti/worker run deploy:custom",
+    "deploy:family": "pnpm build && pnpm --filter @aarti/worker run deploy:family"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

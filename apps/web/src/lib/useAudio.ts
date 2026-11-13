@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { driftAction, positionMs } from "@aarti/shared";
 import type { RoomConn } from "./useRoom";
+import { savedAudioUrl } from "./offline";
 
 /** Plays the current track on this device and holds it to the shared clock using the drift ladder. */
 export function useAudio(conn: RoomConn, code: string, slug: string | undefined, durationMs: number, enabled: boolean) {
@@ -25,8 +26,18 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   useEffect(() => {
     const a = el.current;
     if (!a || !slug) return;
-    const src = `/media/${slug}.mp3?room=${code}`;
-    if (!a.src.endsWith(src)) a.src = src;
+    let blobUrl: string | null = null;
+    let cancelled = false;
+    // NOTE: A device that saved the audio plays the local copy, so playback survives the wifi dropping mid-pooja.
+    void savedAudioUrl(slug).then((local) => {
+      if (cancelled) return;
+      blobUrl = local;
+      a.src = local ?? `/media/${slug}.mp3?room=${code}`;
+    });
+    return () => {
+      cancelled = true;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
   }, [slug, code]);
 
   useEffect(() => {

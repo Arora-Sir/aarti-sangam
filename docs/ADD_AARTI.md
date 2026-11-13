@@ -24,6 +24,13 @@ Ask me to confirm the Hindi lyrics before you align them.
 6. **Credit the source.** Add the video to the table in `CREDITS.md` with the artist named in the video title and the channel.
 7. **Check it in a room.** Run `pnpm build` and `pnpm dev:worker`, host a room, start the pooja and watch the new aarti. When the lines match the audio, set `lyricsReviewed` to `true` in its `meta.json`.
 
+## Getting the sung order right
+
+A written text rarely matches the recording line for line, because recordings repeat lines and skip verses. Two tools find the real order from the audio.
+
+- `tools/resequence.py` matches YouTube's auto-captions against the known lines. The captions get words wrong but hear the structure, so the tool rebuilds the order and the repeats. Run `tools/.venv/Scripts/python.exe tools/resequence.py 11-example` to preview it and add `--apply` to use it. The previous order is kept as `lyrics.pdf-order.txt` next to the result. Re-run `tools/align.py` afterwards.
+- `tools/score_structure.py` is for videos without captions. Write each candidate structure to a text file (for example every couplet sung twice) and run `tools/.venv/Scripts/python.exe tools/score_structure.py 11-example a.txt b.txt`. The structure that is actually sung aligns with clearly higher confidence.
+
 ## One-off import from a family PDF
 
 The first ten aartis came from a family PDF whose Devanagari text extracted with broken glyphs. `tools/fix_pdf_text.py` repairs those glyphs and `tools/build_lyrics.py` turns each section into sung lines. They are specific to that PDF and are kept only as a record of how the seed content was made. A new aarti does not need them.

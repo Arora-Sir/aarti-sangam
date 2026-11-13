@@ -35,11 +35,11 @@ A room without audio still shows synchronised lyrics. The audio toggle on each d
 ## Deploy to your own Cloudflare account
 
 ```bash
-pnpm exec wrangler login
-pnpm deploy
+pnpm --filter @aarti/worker exec wrangler login
+pnpm run deploy
 ```
 
-Run `wrangler login` yourself. It opens a browser and no token is stored in the repository. The deployment answers on a free `workers.dev` address printed at the end. The Worker, its static assets and the room Durable Object ship together.
+Wrangler is a dev dependency of the worker package, so it is not on your PATH and always runs through pnpm. Run the login yourself. It opens a browser and no token is stored in the repository. The deployment answers on a free `workers.dev` address printed at the end. The Worker, its static assets and the room Durable Object ship together.
 
 To use your own domain, add a route to `apps/worker/wrangler.jsonc`:
 
@@ -48,6 +48,10 @@ To use your own domain, add a route to `apps/worker/wrangler.jsonc`:
 ```
 
 The domain must already be a Cloudflare zone on your account. Cloudflare creates the DNS record when the Worker is deployed.
+
+To keep a private hostname out of a public fork, copy `apps/worker/wrangler.jsonc` to `apps/worker/wrangler.custom.jsonc`, add the route there, and set `"workers_dev": false` so the default `workers.dev` address stops serving. The custom file is git-ignored. Deploy it with `pnpm run deploy:custom`.
+
+The `workers.dev` address contains the handle of the account email, so turning it off also keeps that handle out of shared links.
 
 ## Content tools
 
@@ -74,6 +78,7 @@ pnpm typecheck
 
 ## Troubleshooting
 
+- **`pnpm deploy` says it cannot deploy more than 1 project.** That is a built-in pnpm command. Use `pnpm run deploy`.
 - **pnpm says build scripts are ignored.** The workspace already allows esbuild and workerd in `pnpm-workspace.yaml`. Run `pnpm install` again.
 - **Vite fails to resolve workbox-window.** It is a dev dependency of the web app. Run `pnpm install`.
 - **A second tab acts as the same device.** Use a different origin or a private window, as described above.

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { RoomConn } from "../lib/useRoom";
-import { Icon, QrCode } from "./ui";
+import { Icon, IconButton, QrCode } from "./ui";
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -38,5 +38,39 @@ export function Share({ conn, code }: { conn: RoomConn; code: string }) {
         {helper && <p className="max-w-xs text-sm text-dim">A helper link lets one relative pause, skip and reorder too.</p>}
       </div>
     </section>
+  );
+}
+
+/** The one place to invite people. A button that opens the QR code, room code and links. */
+export function ShareButton({ conn, code, label = false }: { conn: RoomConn; code: string; label?: boolean }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  return (
+    <>
+      {label ? (
+        <button type="button" onClick={() => setOpen(true)} className="flex h-10 items-center gap-2 rounded-2xl border border-accent bg-accent-soft px-3 font-extrabold text-accent">
+          <Icon name="qr" size={20} />
+          Invite
+        </button>
+      ) : (
+        <IconButton label="Invite: show QR code and link" onClick={() => setOpen(true)}><Icon name="qr" /></IconButton>
+      )}
+      {open && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4" onClick={() => setOpen(false)}>
+          <div className="w-full max-w-md rounded-3xl bg-bg p-4" role="dialog" aria-label="Invite to this room" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-2xl font-extrabold">Invite</h2>
+              <IconButton label="Close" onClick={() => setOpen(false)}><Icon name="x" /></IconButton>
+            </div>
+            <Share conn={conn} code={code} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }

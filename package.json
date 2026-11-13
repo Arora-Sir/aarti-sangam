@@ -11,7 +11,8 @@
     "dev:web": "pnpm --filter @aarti/web dev",
     "test": "pnpm --filter @aarti/shared test",
     "typecheck": "pnpm -r typecheck",
-    "deploy": "pnpm build && pnpm --filter @aarti/worker deploy"
+    "deploy": "pnpm build && pnpm --filter @aarti/worker run deploy",
+    "deploy:custom": "pnpm build && pnpm --filter @aarti/worker run deploy:custom"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

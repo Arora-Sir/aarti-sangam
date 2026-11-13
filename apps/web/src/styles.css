@@ -4,6 +4,9 @@
 @import "@fontsource/mukta/devanagari-800.css";
 @import "@fontsource/mukta/latin-800.css";
 
+/* Phones held sideways are short, so tall chrome has to shrink. */
+@custom-variant short (@media (max-height: 520px));
+
 @theme {
   --font-sans: "Mukta", system-ui, sans-serif;
   --color-bg: var(--bg);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 
 const PATHS: Record<string, string> = {
@@ -39,7 +39,7 @@ export function IconButton({ label, onClick, children, active = false, className
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`flex h-12 min-w-12 items-center justify-center rounded-2xl border px-3 text-base font-semibold transition-colors ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg"} ${className}`}
+      className={`flex h-10 min-w-10 items-center justify-center rounded-2xl border px-1.5 text-base font-semibold transition-colors min-[400px]:h-11 min-[400px]:min-w-11 min-[400px]:px-2 short:h-10 short:min-w-10 sm:h-12 sm:min-w-12 sm:px-3 ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg"} ${className}`}
     >
       {children}
     </button>
@@ -52,6 +52,16 @@ export function QrCode({ text, size = 168 }: { text: string; size?: number }) {
     if (ref.current) void QRCode.toCanvas(ref.current, text, { width: size, margin: 1, color: { dark: "#1b1712", light: "#ffffff" } });
   }, [text, size]);
   return <canvas ref={ref} width={size} height={size} className="rounded-xl bg-white" aria-label="QR code to join this room" />;
+}
+
+/** Wall clock time. The installed app runs fullscreen and hides the system status bar, so the time is shown here. */
+export function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  return <time dateTime={now.toISOString()} className="tabular-nums">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })}</time>;
 }
 
 export function fmt(ms: number): string {

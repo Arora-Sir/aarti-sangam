@@ -15,6 +15,7 @@ export interface Prefs {
 /** Lyric font sizes in rem, from compact phone reading to a TV across the room. */
 export const SIZES = [1.15, 1.4, 1.7, 2.05, 2.5, 3.0, 3.7];
 
+const THEME_COLOR: Record<Theme, string> = { light: "#fbf6ea", dark: "#1b1712", black: "#000000" };
 const KEY = "aarti-prefs";
 const DEFAULTS: Prefs = { size: 2, bold: false, theme: "light", script: "both", offsetMs: 0, audio: false };
 
@@ -35,7 +36,9 @@ export function usePrefs() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = prefs.theme;
-    root.style.setProperty("--lyric-size", `${SIZES[prefs.size] ?? 1.7}rem`);
+    // NOTE: The browser or installed app paints its status bar with this colour, so it must follow the page theme.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[prefs.theme]);
+    root.style.setProperty("--lyric-size", `${(SIZES[prefs.size] ?? 1.7) * (prefs.bold ? 0.94 : 1)}rem`);
     root.style.setProperty("--lyric-weight", prefs.bold ? "800" : "500");
     try {
       localStorage.setItem(KEY, JSON.stringify(prefs));

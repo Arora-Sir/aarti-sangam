@@ -82,11 +82,22 @@ describe("lines and drift", () => {
   expect(applyCommand(base, { k: "rate", rate: 2 }, "guest", 2000).ok).toBe(false);
 });
 
+it("lets the host share a lyrics offset and keeps guests out", () => {
+  const base = { ...newRoom("ABCDE", "h"), setlist: [{ slug: "a", durationMs: 60_000 }], status: "playing" as const, hostId: "h" };
+  const on = applyCommand(base, { k: "offset", ms: 5000, shared: true }, "h", 0);
+  expect(on.ok && [on.state.offsetMs, on.state.offsetShared]).toEqual([1000, true]);
+  const off = applyCommand(base, { k: "offset", ms: -150, shared: false }, "h", 0);
+  expect(off.ok && [off.state.offsetMs, off.state.offsetShared]).toEqual([-150, false]);
+  expect(applyCommand(base, { k: "offset", ms: 100, shared: true }, "guest", 0).ok).toBe(false);
+});
+
 it("ignores small drift, nudges rate for medium, seeks for large", () => {
-    expect(driftAction(50)).toEqual({ kind: "none" });
-    expect(driftAction(150)).toEqual({ kind: "rate", rate: 0.97 });
-    expect(driftAction(-150)).toEqual({ kind: "rate", rate: 1.03 });
-    expect(driftAction(-400)).toEqual({ kind: "seek" });
+    expect(driftAction(100)).toEqual({ kind: "none" });
+    expect(driftAction(200)).toEqual({ kind: "rate", rate: 0.985 });
+    expect(driftAction(-200)).toEqual({ kind: "rate", rate: 1.015 });
+    expect(driftAction(-700)).toEqual({ kind: "seek" });
+    expect(driftAction(100, true)).toEqual({ kind: "rate", rate: 0.985 });
+    expect(driftAction(40, true)).toEqual({ kind: "none" });
   });
 });
 

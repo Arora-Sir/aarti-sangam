@@ -41,10 +41,11 @@ export function activeLine(startsMs: number[], posMs: number): number {
 export type DriftAction = { kind: "none" } | { kind: "rate"; rate: number } | { kind: "seek" };
 
 /** Audio element drift ladder. driftMs is audioPosition minus expectedPosition, so positive means the audio is ahead. */
-export function driftAction(driftMs: number): DriftAction {
+export function driftAction(driftMs: number, nudging = false): DriftAction {
   const abs = Math.abs(driftMs);
-  if (abs < 80) return { kind: "none" };
-  if (abs <= 300) return { kind: "rate", rate: driftMs > 0 ? 0.97 : 1.03 };
+  // NOTE: Hysteresis. A nudge starts at 150 ms but only ends below 60 ms, so the rate does not flip back and forth around one threshold, which is audible as warble.
+  if (abs < (nudging ? 60 : 150)) return { kind: "none" };
+  if (abs <= 500) return { kind: "rate", rate: driftMs > 0 ? 0.985 : 1.015 };
   return { kind: "seek" };
 }
 
@@ -100,6 +101,10 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
       const rate = Math.min(MAX_RATE, Math.max(MIN_RATE, cmd.rate));
       // NOTE: Re-anchoring at the current position keeps everyone on the same spot when the speed changes.
       return bump({ rate, anchorServerMs: now, anchorMediaMs: state.status === "playing" ? Math.min(pos, dur + TRACK_GAP_MS) : state.anchorMediaMs });
+    }
+    case "offset": {
+      if (!Number.isFinite(cmd.ms)) return fail("Invalid timing");
+      return bump({ offsetMs: Math.min(1000, Math.max(-1000, Math.round(cmd.ms))), offsetShared: cmd.shared === true });
     }
     case "next":
     case "prev":

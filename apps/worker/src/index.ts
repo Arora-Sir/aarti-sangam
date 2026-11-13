@@ -18,6 +18,8 @@ function makeCode(): string {
 async function serveMedia(req: Request, env: Env, url: URL): Promise<Response> {
   const asset = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin)));
   if (!asset.ok) return asset;
+  // NOTE: A lyrics-only build has no audio, and the single page app fallback would answer with index.html. Anything that is not audio is a plain 404.
+  if (!(asset.headers.get("content-type") ?? "").startsWith("audio/")) return new Response("Not found", { status: 404 });
   const headers = new Headers({ "content-type": "audio/mpeg", "accept-ranges": "bytes", "cache-control": "private, max-age=3600" });
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (!m || (m[1] === "" && m[2] === "")) return new Response(asset.body, { headers });

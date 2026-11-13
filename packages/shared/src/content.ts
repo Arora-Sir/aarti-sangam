@@ -38,4 +38,6 @@ export interface AartiContent {
 
 export interface ContentIndex {
   aartis: AartiMeta[];
+  // NOTE: False on a lyrics-only deployment, where the audio controls are hidden.
+  hasAudio?: boolean;
 }

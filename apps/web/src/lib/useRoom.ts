@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { bestOffset, sampleFromPing, type ClientMsg, type ClockSample, type Command, type RoomState, type ServerMsg } from "@aarti/shared";
+import { bestOffset, sampleFromPing, type ClientMsg, type ClockSample, type Command, type RoomState, type RosterRole, type ServerMsg } from "@aarti/shared";
 import { deviceId } from "./device";
 
 export type ConnStatus = "connecting" | "open" | "closed" | "missing";
@@ -8,6 +8,7 @@ export interface RoomConn {
   status: ConnStatus;
   room: RoomState | null;
   peers: number;
+  roles: RosterRole[];
   me: string;
   isHost: boolean;
   isController: boolean;
@@ -26,6 +27,8 @@ export function useRoom(code: string): RoomConn {
   const [status, setStatus] = useState<ConnStatus>("connecting");
   const [room, setRoom] = useState<RoomState | null>(null);
   const [peers, setPeers] = useState(0);
+  const [roles, setRoles] = useState<RosterRole[]>([]);
+  const [you, setYou] = useState(me);
   const [helperToken, setHelperToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const offset = useRef(0);
@@ -76,6 +79,8 @@ export function useRoom(code: string): RoomConn {
             if (samples.current.length === 0) offset.current = m.now - Date.now();
             setRoom(m.state);
             setPeers(m.peers);
+            setRoles(m.roles);
+            setYou(m.you);
             setHelperToken(m.helperToken ?? null);
             break;
           case "pong": {
@@ -88,6 +93,7 @@ export function useRoom(code: string): RoomConn {
             break;
           case "peers":
             setPeers(m.n);
+            setRoles(m.roles);
             break;
           case "error":
             setError(m.msg);
@@ -122,7 +128,8 @@ export function useRoom(code: string): RoomConn {
   }, []);
   const serverNow = useCallback(() => Date.now() + offset.current, []);
 
-  const isHost = room?.hostId === me;
-  const isController = isHost || (room?.coHosts.includes(me) ?? false);
-  return { status, room, peers, me, isHost, isController, helperToken, error, serverNow, send };
+  // NOTE: The server confirms which id this device holds, because it replaces a claimed host id that has no token.
+  const isHost = room?.hostId === you;
+  const isController = isHost || (room?.coHosts.includes(you) ?? false);
+  return { status, room, peers, roles, me: you, isHost, isController, helperToken, error, serverNow, send };
 }

@@ -6,6 +6,7 @@ import {
   type ClientMsg,
   type Command,
   type RoomState,
+  type RosterRole,
   type ServerMsg,
 } from "@aarti/shared";
 
@@ -26,7 +27,7 @@ interface Attachment {
 const IDLE_EXPIRY_MS = 12 * 60 * 60 * 1000;
 const MAX_MESSAGE_BYTES = 8 * 1024;
 
-const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto", "rate"]);
+const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto", "rate", "offset"]);
 
 function parse(raw: string | ArrayBuffer): ClientMsg | null {
   if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return null;
@@ -49,6 +50,18 @@ export class RoomDO extends DurableObject<Env> {
 
   private send(ws: WebSocket, msg: ServerMsg) {
     ws.send(JSON.stringify(msg));
+  }
+
+  /** Who is connected, by role. The socket that is closing is left out. */
+  private roles(state: RoomState, exclude?: WebSocket): RosterRole[] {
+    const out: RosterRole[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === exclude) continue;
+      const id = (ws.deserializeAttachment() as Attachment | null)?.id;
+      if (!id) continue;
+      out.push(id === state.hostId ? "host" : state.coHosts.includes(id) ? "helper" : "guest");
+    }
+    return out;
   }
 
   private broadcast(msg: ServerMsg) {
@@ -87,14 +100,18 @@ export class RoomDO extends DurableObject<Env> {
 
     if (msg.t === "join") {
       const secrets = (await this.ctx.storage.get<Secrets>("secrets")) as Secrets;
-      ws.serializeAttachment({ id: msg.id } satisfies Attachment);
       const isHost = msg.hostToken !== undefined && msg.hostToken === secrets.hostToken;
       const isHelper = msg.helperToken !== undefined && msg.helperToken === secrets.helperToken;
-      if (isHost && state.hostId !== msg.id) state = { ...state, hostId: msg.id, version: state.version + 1 };
-      if (isHelper && !state.coHosts.includes(msg.id)) state = { ...state, coHosts: [...state.coHosts, msg.id], version: state.version + 1 };
+      // NOTE: The host and helper ids are public inside the room state, so an id alone must never grant control. Without a valid token a claimed privileged id is replaced by a throwaway guest id.
+      let id = msg.id;
+      if (!isHost && !isHelper && (id === state.hostId || state.coHosts.includes(id))) id = `guest-${crypto.randomUUID()}`;
+      ws.serializeAttachment({ id } satisfies Attachment);
+      if (isHost && state.hostId !== id) state = { ...state, hostId: id, version: state.version + 1 };
+      if (isHelper && !state.coHosts.includes(id)) state = { ...state, coHosts: [...state.coHosts, id], version: state.version + 1 };
       await this.ctx.storage.put("state", state);
-      this.send(ws, { t: "welcome", you: msg.id, state, now, peers: this.ctx.getWebSockets().length, helperToken: isHost ? secrets.helperToken : undefined });
-      this.broadcast({ t: "peers", n: this.ctx.getWebSockets().length });
+      const roles = this.roles(state);
+      this.send(ws, { t: "welcome", you: id, state, now, peers: roles.length, roles, helperToken: isHost ? secrets.helperToken : undefined });
+      this.broadcast({ t: "peers", n: roles.length, roles });
       if (isHost || isHelper) this.broadcast({ t: "state", state, now });
     } else if (att.id) {
       const result = applyCommand(state, msg.cmd, att.id, now);
@@ -106,9 +123,12 @@ export class RoomDO extends DurableObject<Env> {
     await this.reschedule();
   }
 
-  async webSocketClose(): Promise<void> {
-    // NOTE: getWebSockets still lists the closing socket inside this handler, so the count is reduced by one.
-    this.broadcast({ t: "peers", n: Math.max(0, this.ctx.getWebSockets().length - 1) });
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    const state = await this.load();
+    if (!state) return;
+    // NOTE: getWebSockets still lists the closing socket inside this handler, so it is excluded from the roster.
+    const roles = this.roles(state, ws);
+    this.broadcast({ t: "peers", n: roles.length, roles });
   }
 
   /** Wake at the next track hand over or at idle expiry, whichever comes first. */

@@ -13,8 +13,8 @@ const PATHS: Record<string, string> = {
   x: "M6 6l12 12M18 6 6 18",
   copy: "M9 9h10v10H9zM5 15V5h10",
   check: "M5 12l5 5L20 7",
-  page: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4",
   chevronUp: "M6 15l6-6 6 6",
+  star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4",
 };
 
@@ -25,7 +25,17 @@ const FILLED: Record<string, string> = {
   prev: "M19 5v14L9 12zM7 5H4.5v14H7z",
 };
 
+// NOTE: The white theme shows a solid sun, which needs a filled disc and stroked rays in one icon.
+const SOLID_SUN = { disc: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10", rays: "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" };
+
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {
+    if (name === "sunSolid")
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d={SOLID_SUN.disc} fill="currentColor" />
+        <path d={SOLID_SUN.rays} />
+      </svg>
+    );
   const filled = FILLED[name];
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={filled ? "currentColor" : "none"} stroke={filled ? "none" : "currentColor"} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -64,6 +74,12 @@ export function Clock() {
     return () => clearInterval(id);
   }, []);
   return <time dateTime={now.toISOString()} className="tabular-nums">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true })}</time>;
+}
+
+/** A total in words, such as "1 h 5 min" or "45 min", for lists where m:ss would be unclear. */
+export function fmtLong(ms: number): string {
+  const min = Math.round(ms / 60000);
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 }
 
 export function fmt(ms: number): string {

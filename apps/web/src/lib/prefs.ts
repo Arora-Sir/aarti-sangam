@@ -10,6 +10,8 @@ export interface Prefs {
   script: Script;
   offsetMs: number;
   audio: boolean;
+  /** Only the transport buttons and the lyrics, for older relatives and children. */
+  simple: boolean;
 }
 
 /** Lyric font sizes in rem, from compact phone reading to a TV across the room. */
@@ -17,7 +19,7 @@ export const SIZES = [1.15, 1.4, 1.7, 2.05, 2.5, 3.0, 3.7];
 
 const THEME_COLOR: Record<Theme, string> = { white: "#ffffff", light: "#fbf6ea", dark: "#1b1712", black: "#000000" };
 const KEY = "aarti-prefs";
-const DEFAULTS: Prefs = { size: 2, bold: false, theme: "light", script: "both", offsetMs: 0, audio: false };
+const DEFAULTS: Prefs = { size: 2, bold: false, theme: "light", script: "both", offsetMs: 0, audio: false, simple: false };
 
 function read(): Prefs {
   try {

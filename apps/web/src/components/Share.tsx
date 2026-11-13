@@ -53,9 +53,9 @@ export function ShareButton({ conn, code, label = false }: { conn: RoomConn; cod
   return (
     <>
       {label ? (
-        <button type="button" onClick={() => setOpen(true)} className="flex h-10 items-center gap-2 rounded-2xl border border-accent bg-accent-soft px-3 font-extrabold text-accent">
+        <button type="button" aria-label="Invite: show QR code and link" onClick={() => setOpen(true)} className="flex h-11 items-center gap-2 rounded-2xl border border-accent bg-accent-soft px-3 font-extrabold text-accent">
           <Icon name="qr" size={20} />
-          Invite
+          <span className="max-[419px]:hidden">Invite</span>
         </button>
       ) : (
         <IconButton label="Invite: show QR code and link" onClick={() => setOpen(true)}><Icon name="qr" /></IconButton>

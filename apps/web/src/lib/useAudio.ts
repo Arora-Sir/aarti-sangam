@@ -7,6 +7,8 @@ import { savedAudioUrl } from "./offline";
 export function useAudio(conn: RoomConn, code: string, slug: string | undefined, durationMs: number, enabled: boolean) {
   const el = useRef<HTMLAudioElement | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const nudging = useRef(false);
+  const lastSeek = useRef(0);
   const room = conn.room;
   const serverNow = conn.serverNow;
 
@@ -60,10 +62,16 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
         a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
         return;
       }
-      const action = driftAction(a.currentTime * 1000 - expectedMs);
-      if (action.kind === "seek") a.currentTime = expectedMs / 1000;
+      const action = driftAction(a.currentTime * 1000 - expectedMs, nudging.current);
+      // NOTE: A seek restarts the decoder and clicks audibly, so repeated seeks are spaced out and the rate nudge handles the rest.
+      if (action.kind === "seek" && Date.now() - lastSeek.current > 3000) {
+        a.currentTime = expectedMs / 1000;
+        lastSeek.current = Date.now();
+      }
+      nudging.current = action.kind === "rate";
       const base = room.rate ?? 1;
-      a.playbackRate = action.kind === "rate" ? base * action.rate : base;
+      const want = action.kind === "rate" ? base * action.rate : base;
+      if (a.playbackRate !== want) a.playbackRate = want;
     }, 400);
     return () => clearInterval(timer);
   }, [enabled, room, slug, durationMs, serverNow]);

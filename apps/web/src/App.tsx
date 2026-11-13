@@ -5,7 +5,10 @@ import { usePrefs, type Prefs } from "./lib/prefs";
 import { useRoom } from "./lib/useRoom";
 import { Lobby } from "./components/Lobby";
 import { Stage } from "./components/Stage";
+import { Icon } from "./components/ui";
 import { Studio } from "./Studio";
+
+import { REPO_URL } from "./config";
 
 const CODE_RE = /^\/r\/([A-Za-z2-9]{5})\/?$/;
 // NOTE: The timing studio plays ungated audio, which only the local development Worker allows.
@@ -30,27 +33,48 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
     }
   };
 
+  const chips = ["Scan to join", "Lyrics in step", "Works offline"];
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-6 py-10">
-      <div>
-        <p className="text-6xl font-extrabold text-accent">ॐ</p>
-        <h1 className="mt-2 text-4xl font-extrabold leading-tight">Aarti Sangam</h1>
+    <main className="relative mx-auto flex min-h-full max-w-md flex-col justify-center gap-7 overflow-hidden px-6 py-10">
+      <div aria-hidden="true" className="breathe pointer-events-none absolute -top-20 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full" style={{ background: "radial-gradient(circle, var(--accent-soft) 0%, transparent 70%)" }} />
+      <div className="rise relative">
+        <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-line bg-surface text-5xl font-extrabold text-accent shadow-lg">ॐ</div>
+        <h1 className="mt-5 text-4xl font-extrabold leading-tight">Aarti Sangam</h1>
         <p className="mt-2 text-lg text-dim">One screen of lyrics for the whole family, on every phone, in step with the aarti.</p>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <li key={c} className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-dim">{c}</li>
+          ))}
+        </ul>
       </div>
-      <button type="button" disabled={busy} onClick={create} className="h-14 rounded-2xl bg-accent text-xl font-extrabold text-on-accent disabled:opacity-60">
-        {busy ? "Creating room" : "Host a pooja"}
-      </button>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (/^[A-Za-z2-9]{5}$/.test(code)) onOpen(code.toUpperCase());
-        }}
-      >
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={5} inputMode="text" autoCapitalize="characters" aria-label="Room code" placeholder="Room code" className="h-14 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-4 text-center text-2xl font-extrabold tracking-[0.3em] placeholder:text-base placeholder:font-semibold placeholder:tracking-normal" />
-        <button type="submit" disabled={code.length !== 5} className="h-14 rounded-2xl border border-line bg-surface px-6 text-lg font-extrabold disabled:opacity-40">Join</button>
-      </form>
-      {error && <p role="alert" className="text-accent">{error}</p>}
+      <div className="rise relative flex flex-col gap-3" style={{ animationDelay: "0.12s" }}>
+        <button type="button" disabled={busy} onClick={create} className="h-14 rounded-2xl bg-accent text-xl font-extrabold text-on-accent shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60">
+          {busy ? "Creating room" : "Host a pooja"}
+        </button>
+        <form
+          className="flex gap-2 rounded-3xl border border-line bg-surface p-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (/^[A-Za-z2-9]{5}$/.test(code)) onOpen(code.toUpperCase());
+          }}
+        >
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={5} inputMode="text" autoCapitalize="characters" aria-label="Room code" placeholder="Room code" className="h-12 min-w-0 flex-1 rounded-2xl bg-bg px-4 text-center text-2xl font-extrabold tracking-[0.3em] placeholder:text-base placeholder:font-semibold placeholder:tracking-normal" />
+          <button type="submit" disabled={code.length !== 5} className="h-12 rounded-2xl bg-fg px-6 text-lg font-extrabold text-bg disabled:opacity-30">Join</button>
+        </form>
+        {error && <p role="alert" className="text-accent">{error}</p>}
+      </div>
+      <footer className="rise relative flex flex-col gap-3 border-t border-line pt-5" style={{ animationDelay: "0.24s" }}>
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface text-base font-extrabold">
+          <span className="text-accent"><Icon name="star" size={20} /></span>
+          Star on GitHub
+        </a>
+        <p className="text-center text-sm text-dim">Free and open source. A star helps other families find it.</p>
+        <nav className="flex justify-center gap-5 text-sm font-semibold text-dim">
+          <a className="underline-offset-4 hover:underline" href={`${REPO_URL}/blob/main/CREDITS.md`} target="_blank" rel="noreferrer">Credits</a>
+          <a className="underline-offset-4 hover:underline" href={`${REPO_URL}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer">Contribute</a>
+          <a className="underline-offset-4 hover:underline" href={`${REPO_URL}/issues/new/choose`} target="_blank" rel="noreferrer">Fix a lyric</a>
+        </nav>
+      </footer>
     </main>
   );
 }
@@ -59,9 +83,13 @@ function Room({ code, onHome, prefs, update }: { code: string; onHome: () => voi
   const conn = useRoom(code);
   const [all, setAll] = useState<AartiMeta[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [hasAudio, setHasAudio] = useState(true);
 
   useEffect(() => {
-    loadIndex().then((i) => setAll(i.aartis)).catch((e: Error) => setFailed(e.message));
+    loadIndex().then((i) => {
+      setAll(i.aartis);
+      setHasAudio(i.hasAudio ?? true);
+    }).catch((e: Error) => setFailed(e.message));
   }, []);
 
   if (conn.status === "missing")
@@ -77,7 +105,7 @@ function Room({ code, onHome, prefs, update }: { code: string; onHome: () => voi
   return conn.room.status === "lobby" ? (
     <Lobby conn={conn} code={code} all={all} prefs={prefs} update={update} />
   ) : (
-    <Stage conn={conn} code={code} all={all} prefs={prefs} update={update} />
+    <Stage conn={conn} code={code} all={all} prefs={prefs} update={update} hasAudio={hasAudio} />
   );
 }
 

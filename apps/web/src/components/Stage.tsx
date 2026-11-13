@@ -9,6 +9,8 @@ import { useOfflineAudio } from "../lib/offline";
 import { TextControls, ViewControls } from "./Controls";
 import { Setlist } from "./Setlist";
 import { ShareButton } from "./Share";
+import { PeopleButton } from "./People";
+import { useWakeLock } from "../lib/useWakeLock";
 import { Clock, Icon, IconButton, fmt } from "./ui";
 
 interface Props {
@@ -17,8 +19,11 @@ interface Props {
   all: AartiMeta[];
   prefs: Prefs;
   update: (p: Partial<Prefs>) => void;
+  /** False on a lyrics-only deployment. */
+  hasAudio: boolean;
 }
 
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const UNDO_MS = 7000;
 const TOOLS_HIDE_MS = 8000;
 const THEMES: Theme[] = ["white", "light", "dark", "black"];
@@ -37,15 +42,18 @@ interface LyricsProps {
   script: Script;
   /** Present for the host and helpers. Tapping a line then moves everyone to it. */
   onSeekLine?: (i: number) => void;
+  /** Called when the reader scrolls or taps the lyrics, so the folded controls can slide back. */
+  onUserScroll?: () => void;
 }
 
 /** Scrolling lyrics. The current line is centred, the lines before and after stay readable, and the sung words fill with the accent. */
-function LyricsView({ content, live, script, onSeekLine }: LyricsProps) {
+function LyricsView({ content, live, script, onSeekLine, onUserScroll }: LyricsProps) {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const [detached, setDetached] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const detach = () => {
+    onUserScroll?.();
     setDetached(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setDetached(false), 10_000);
@@ -58,7 +66,7 @@ function LyricsView({ content, live, script, onSeekLine }: LyricsProps) {
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div className="h-full overflow-y-auto px-5 py-[30dvh] text-center short:py-[22dvh]" onWheel={detach} onTouchMove={detach}>
+      <div className="h-full overflow-y-auto px-5 py-[30dvh] text-center short:py-[22dvh]" onWheel={detach} onTouchMove={detach} onClick={onSeekLine ? undefined : onUserScroll}>
         {content.lines.map((text, i) => {
           const d = i - live.line;
           const active = d === 0;
@@ -99,9 +107,12 @@ function LyricsView({ content, live, script, onSeekLine }: LyricsProps) {
   );
 }
 
-export function Stage({ conn, code, all, prefs, update }: Props) {
+export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
   const room = conn.room;
   const [menu, setMenu] = useState(false);
+  const [speedOpen, setSpeedOpen] = useState(false);
+  const [timingOpen, setTimingOpen] = useState(false);
+  useWakeLock(!!room);
   const [content, setContent] = useState<AartiContent | null>(null);
   const track = room?.setlist[room.index];
   const meta = all.find((m) => m.slug === track?.slug);
@@ -114,9 +125,13 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
     if (upcoming) void loadAarti(upcoming);
   }, [meta?.slug, upcoming?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const live = useLive(conn, content?.timings, prefs.offsetMs);
+  // NOTE: A host who shares the timing overrides each device preference, so one slider can line up every screen.
+  const sharedOffset = room?.offsetShared ?? false;
+  const effOffset = sharedOffset ? room?.offsetMs ?? 0 : prefs.offsetMs;
+  const setOffset = (ms: number) => (sharedOffset && conn.isController ? conn.send({ k: "offset", ms, shared: true }) : update({ offsetMs: ms }));
+  const live = useLive(conn, content?.timings, effOffset);
   const duration = track?.durationMs ?? 0;
-  const audio = useAudio(conn, code, track?.slug, duration, prefs.audio);
+  const audio = useAudio(conn, code, track?.slug, duration, prefs.audio && hasAudio);
   const offline = useOfflineAudio(room?.setlist.map((t) => t.slug) ?? [], code);
 
   const toggleAudio = () => {
@@ -156,10 +171,14 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
   // Reading buttons fold away while the aarti plays so the lyrics get the room. Transport stays, and any touch on the footer brings them back.
   const [tools, setTools] = useState(true);
   const [poke, setPoke] = useState(0);
+  const showTools = () => {
+    setTools(true);
+    setPoke((n) => n + 1);
+  };
   const status = room?.status;
   useEffect(() => {
-    if (status !== "playing" || menu) return setTools(true);
-    if (!tools) return;
+    // NOTE: Pausing or opening a dialog never pops the controls back up, because the lyrics would jump while the host reaches for a button.
+    if (status !== "playing" || menu || !tools) return;
     const id = setTimeout(() => setTools(false), TOOLS_HIDE_MS);
     return () => clearTimeout(id);
   }, [status, menu, tools, poke]);
@@ -171,6 +190,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
     if (t && (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey || !room) return;
     const k = e.key.toLowerCase();
+    showTools();
     const line = live.line;
     const lines = content?.timings.length ?? 0;
     const act = (fn: () => void) => {
@@ -190,7 +210,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
     if (k === "b") return act(() => update({ bold: !prefs.bold }));
     if (k === "t") return act(() => update({ theme: THEMES[(THEMES.indexOf(prefs.theme) + 1) % THEMES.length] as Theme }));
     if (k === "s") return act(() => update({ script: SCRIPTS[(SCRIPTS.indexOf(prefs.script) + 1) % SCRIPTS.length] as Script }));
-    if (k === "a") return act(toggleAudio);
+    if (k === "a" && hasAudio) return act(toggleAudio);
     if (k === "m") return act(() => setMenu((v) => !v));
     if (k === "escape") setMenu(false);
   };
@@ -241,12 +261,12 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2 text-dim">
-              {conn.status !== "open" && <span className="rounded-lg bg-accent-soft px-2 py-1 text-xs font-semibold text-accent">Reconnecting</span>}
               <div className="flex flex-col items-end leading-tight">
                 <span className="whitespace-nowrap text-sm font-semibold"><Clock /></span>
-                <span className="flex items-center gap-1 text-sm" title="Devices in this room"><Icon name="users" size={15} /><span className="font-semibold tabular-nums">{conn.peers}</span></span>
+                <span className="text-sm"><PeopleButton conn={conn} /></span>
               </div>
               <ShareButton conn={conn} code={code} />
+              {prefs.simple && <IconButton label="Menu" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>}
             </div>
           </div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)} onClick={seekBar} className={`mt-2 h-2 rounded-full bg-line short:mt-1 short:h-1.5 ${conn.isController ? "cursor-pointer" : ""}`}>
@@ -257,6 +277,12 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
             <span>{fmt(duration)}</span>
           </div>
         </header>
+
+        {conn.status !== "open" && (
+          <div role="status" className="mx-3 mt-1 rounded-xl bg-accent px-3 py-2 text-center text-sm font-extrabold text-on-accent">
+            Connection lost. Trying again. The lyrics may be out of step until it returns.
+          </div>
+        )}
 
         <div className="relative flex min-h-0 flex-1 flex-col">
           {ended ? (
@@ -269,7 +295,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
               )}
             </div>
           ) : content ? (
-            <LyricsView content={content} live={live} script={prefs.script} onSeekLine={conn.isController ? seekLine : undefined} />
+            <LyricsView content={content} live={live} script={prefs.script} onSeekLine={conn.isController ? seekLine : undefined} onUserScroll={showTools} />
           ) : (
             <div className="flex flex-1 items-center justify-center text-dim">Loading lyrics</div>
           )}
@@ -283,7 +309,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
               </button>
             )}
             {inGap && upcoming && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-center text-sm font-semibold text-accent shadow">Next: {upcoming.titleHi} in {gapLeft}s</div>}
-            {speed !== 1 && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-sm font-extrabold text-accent shadow">Speed {speed}x</div>}
+            {speed !== 1 && !conn.isController && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-sm font-extrabold text-accent shadow">Speed {speed}x</div>}
             {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">{conn.isController ? "Paused" : "Paused by host"}</div>}
             {conn.error && <div role="alert" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent shadow">{conn.error}</div>}
             {audio.blocked && prefs.audio && (
@@ -292,30 +318,107 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
           </div>
         </div>
 
-        <footer onPointerDown={() => setPoke((n) => n + 1)} className="border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1">
-          {/* NOTE: On phones the transport sits on its own row above the corner controls because one row of nine buttons overflows 375 px. */}
-          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-2 short:flex-nowrap">
-            <div className={tools ? "contents" : "hidden"}><TextControls prefs={prefs} update={update} /></div>
+        <footer onPointerDown={() => setPoke((n) => n + 1)} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController ? "hidden" : ""}`}>
+          {/* NOTE: On phones the transport sits above the reading buttons, which slide down out of view while the aarti plays and slide back on any scroll or touch. From the sm breakpoint everything shares one row and nothing folds. */}
+          {!tools && !prefs.simple && (
+            <button type="button" aria-label="Show text, theme and menu buttons" onClick={showTools} className="mx-auto -mt-1 mb-1 flex h-5 w-full items-center justify-center sm:hidden">
+              <span className="h-1 w-12 rounded-full bg-dim/50" />
+            </button>
+          )}
+          <div className="mx-auto flex max-w-3xl flex-col sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-3">
             {conn.isController && (
-              <div className="order-first flex w-full items-center justify-center gap-2 sm:order-none sm:w-auto short:order-none short:w-auto">
-                <IconButton label="Previous aarti" onClick={prevAarti}><Icon name="prev" /></IconButton>
-                <IconButton label={playing ? "Pause" : "Play"} active onClick={() => conn.send({ k: playing ? "pause" : "play" })}><Icon name={playing ? "pause" : "play"} size={26} /></IconButton>
-                <IconButton label="Next aarti" onClick={nextAarti}><Icon name="next" /></IconButton>
+              <div className={prefs.simple ? "flex w-full justify-center" : "grid w-full grid-cols-[1fr_auto_1fr] items-center sm:order-2 sm:flex sm:w-auto sm:gap-2"}>
+                {!prefs.simple && (
+                  <div className="flex justify-start">
+                    <button type="button" aria-label={`Lyrics timing ${effOffset} milliseconds. Tap to adjust`} onClick={() => setTimingOpen(true)} className={`h-10 min-w-12 rounded-2xl border px-2 text-sm font-extrabold tabular-nums min-[400px]:h-11 sm:h-12 ${effOffset !== 0 || sharedOffset ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg"}`}>
+                      {effOffset === 0 ? (sharedOffset ? "All 0s" : "Sync") : `${sharedOffset ? "All " : ""}${effOffset > 0 ? "+" : ""}${(effOffset / 1000).toFixed(2)}s`}
+                    </button>
+                  </div>
+                )}
+                <div className={`flex items-center justify-center ${prefs.simple ? "gap-4" : "gap-2"}`}>
+                  <IconButton label="Previous aarti" className={prefs.simple ? "h-16! min-w-16!" : ""} onClick={prevAarti}><Icon name="prev" size={prefs.simple ? 30 : 22} /></IconButton>
+                  <IconButton label={playing ? "Pause" : "Play"} active className={prefs.simple ? "h-16! min-w-20!" : ""} onClick={() => conn.send({ k: playing ? "pause" : "play" })}><Icon name={playing ? "pause" : "play"} size={prefs.simple ? 34 : 26} /></IconButton>
+                  <IconButton label="Next aarti" className={prefs.simple ? "h-16! min-w-16!" : ""} onClick={nextAarti}><Icon name="next" size={prefs.simple ? 30 : 22} /></IconButton>
+                </div>
+                {!prefs.simple && (
+                  <div className="flex justify-end">
+                    <button type="button" aria-label={`Playback speed ${speed}x. Tap to change`} onClick={() => setSpeedOpen(true)} className={`h-10 min-w-12 rounded-2xl border px-2 text-sm font-extrabold tabular-nums min-[400px]:h-11 sm:h-12 ${speed !== 1 ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg"}`}>
+                      {speed}x
+                    </button>
+                  </div>
+                )}
               </div>
             )}
-            <div className={tools ? "flex flex-1 gap-1.5 sm:flex-none sm:gap-2" : "hidden"}>
-              <ViewControls prefs={prefs} update={update} onAudio={toggleAudio} />
-              <IconButton label="Menu" className="flex-1 sm:flex-none" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>
-            </div>
-            {!tools && (
-              <button type="button" aria-label="Show text, theme and menu buttons" onClick={() => setTools(true)} className="order-last flex h-8 w-full items-center justify-center gap-1 rounded-full border border-line bg-surface text-sm font-semibold text-dim short:w-auto short:px-3">
-                <Icon name="chevronUp" size={18} />
-                Controls
-              </button>
+            {!prefs.simple && (
+              <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out sm:contents ${tools ? "max-sm:grid-rows-[1fr]" : "max-sm:pointer-events-none max-sm:grid-rows-[0fr] max-sm:opacity-0"}`}>
+                <div className="overflow-hidden sm:contents">
+                  <div className="flex gap-2 pt-2 sm:contents">
+                    <TextControls prefs={prefs} update={update} />
+                    <div className="flex flex-[4] gap-1.5 sm:order-3 sm:flex-none sm:gap-2">
+                      <ViewControls prefs={prefs} update={update} onAudio={hasAudio ? toggleAudio : undefined} />
+                      <IconButton label="Menu" className="flex-1 sm:flex-none" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         </footer>
       </section>
+
+      {timingOpen && (
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/30 sm:items-center" onClick={() => setTimingOpen(false)}>
+          <div className="w-full max-w-md rounded-t-3xl bg-bg p-4 shadow-lg sm:rounded-3xl" role="dialog" aria-label="Lyrics timing" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-2xl font-extrabold">Lyrics timing <span className="tabular-nums text-accent">{effOffset > 0 ? "+" : ""}{effOffset} ms</span></h2>
+              <IconButton label="Close" onClick={() => setTimingOpen(false)}><Icon name="x" /></IconButton>
+            </div>
+            <input aria-label="Lyrics timing" type="range" min={-1000} max={1000} step={50} value={effOffset} onChange={(e) => setOffset(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <button type="button" onClick={() => setOffset(Math.max(-1000, effOffset - 100))} className="h-12 rounded-2xl border border-line bg-surface text-lg font-extrabold">Earlier</button>
+              <button type="button" onClick={() => setOffset(0)} className="h-12 rounded-2xl border border-line bg-surface text-lg font-extrabold">Reset</button>
+              <button type="button" onClick={() => setOffset(Math.min(1000, effOffset + 100))} className="h-12 rounded-2xl border border-line bg-surface text-lg font-extrabold">Later</button>
+            </div>
+            <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
+              <span>
+                <span className="block text-lg font-semibold">Use for every device</span>
+                <span className="block text-sm text-dim">Everyone follows this timing and cannot change their own until you untick it.</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={sharedOffset}
+                onChange={(e) => {
+                  if (e.target.checked) conn.send({ k: "offset", ms: prefs.offsetMs, shared: true });
+                  else {
+                    update({ offsetMs: effOffset });
+                    conn.send({ k: "offset", ms: effOffset, shared: false });
+                  }
+                }}
+                className="h-7 w-7 accent-[var(--accent)]"
+              />
+            </label>
+            <p className="mt-2 text-sm text-dim">Move later if the lyrics run ahead of a Bluetooth speaker, earlier if they lag. The lyrics move while you drag.</p>
+          </div>
+        </div>
+      )}
+
+      {speedOpen && (
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center" onClick={() => setSpeedOpen(false)}>
+          <div className="w-full max-w-md rounded-t-3xl bg-bg p-4 sm:rounded-3xl" role="dialog" aria-label="Playback speed" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-2xl font-extrabold">Speed <span className="tabular-nums text-accent">{speed}x</span></h2>
+              <IconButton label="Close" onClick={() => setSpeedOpen(false)}><Icon name="x" /></IconButton>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {SPEEDS.map((s) => (
+                <button key={s} type="button" onClick={() => conn.send({ k: "rate", rate: s })} className={`h-12 rounded-2xl border text-lg font-extrabold tabular-nums ${s === speed ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface"}`}>{s}x</button>
+              ))}
+            </div>
+            <input aria-label="Speed" type="range" min={MIN_RATE} max={MAX_RATE} step={0.25} value={speed} onChange={(e) => conn.send({ k: "rate", rate: Number(e.target.value) })} className="mt-4 w-full accent-[var(--accent)]" />
+            <p className="mt-2 text-sm text-dim">Moves the lyrics and audio on every device together. Use 1x for the pooja.</p>
+          </div>
+        </div>
+      )}
 
       {menu && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 sm:items-center" onClick={() => setMenu(false)}>
@@ -325,7 +428,7 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
               <IconButton label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></IconButton>
             </div>
             <div className="flex flex-col gap-4">
-              {offline.supported && (
+              {offline.supported && hasAudio && (
                 <div className="rounded-2xl border border-line bg-surface p-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -345,27 +448,23 @@ export function Stage({ conn, code, all, prefs, update }: Props) {
                   )}
                 </div>
               )}
-              {conn.isController && (
-                <div className="rounded-2xl border border-line bg-surface p-3">
-                  <label className="flex items-center justify-between text-lg font-semibold" htmlFor="speed">
-                    Playback speed
-                    <span className="tabular-nums text-dim">{speed}x</span>
-                  </label>
-                  <input id="speed" type="range" min={MIN_RATE} max={MAX_RATE} step={0.5} value={speed} onChange={(e) => conn.send({ k: "rate", rate: Number(e.target.value) })} className="mt-2 w-full accent-[var(--accent)]" />
-                  <div className="mt-1 flex items-center justify-between text-sm text-dim">
-                    <span>Moves everyone together. Use it to check lyrics against the audio.</span>
-                    {speed !== 1 && <button type="button" onClick={() => conn.send({ k: "rate", rate: 1 })} className="font-semibold underline">Reset</button>}
-                  </div>
-                </div>
-              )}
+              <label className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
+                <span>
+                  <span className="block text-lg font-semibold">Simple mode</span>
+                  <span className="block text-sm text-dim">Only the lyrics{conn.isController ? " and big play, previous and next buttons" : ""}. Open this menu from the top right to switch back.</span>
+                </span>
+                <input type="checkbox" checked={prefs.simple} onChange={(e) => { update({ simple: e.target.checked }); if (e.target.checked) setMenu(false); }} className="h-7 w-7 accent-[var(--accent)]" />
+              </label>
+              {!conn.isController && (
               <div className="rounded-2xl border border-line bg-surface p-3">
                 <label className="flex items-center justify-between text-lg font-semibold" htmlFor="offset">
                   Lyrics timing
-                  <span className="tabular-nums text-dim">{prefs.offsetMs > 0 ? "+" : ""}{prefs.offsetMs} ms</span>
+                  <span className="tabular-nums text-dim">{effOffset > 0 ? "+" : ""}{effOffset} ms</span>
                 </label>
-                <input id="offset" type="range" min={-1000} max={1000} step={50} value={prefs.offsetMs} onChange={(e) => update({ offsetMs: Number(e.target.value) })} className="mt-2 w-full accent-[var(--accent)]" />
-                <p className="mt-1 text-sm text-dim">Move later if your speaker has Bluetooth delay, earlier if the lyrics lag.</p>
+                <input id="offset" type="range" min={-1000} max={1000} step={50} value={effOffset} disabled={sharedOffset} onChange={(e) => update({ offsetMs: Number(e.target.value) })} className="mt-2 w-full accent-[var(--accent)] disabled:opacity-50" />
+                <p className="mt-1 text-sm text-dim">{sharedOffset ? "The host has set the timing for every device." : "Move later if your speaker has Bluetooth delay, earlier if the lyrics lag."}</p>
               </div>
+              )}
               <div>
                 <h3 className="mb-2 text-xl font-extrabold">Setlist</h3>
                 <Setlist all={all} selected={room.setlist.map((t) => t.slug)} canEdit={conn.isController} currentSlug={meta.slug} onChange={pushSetlist} />

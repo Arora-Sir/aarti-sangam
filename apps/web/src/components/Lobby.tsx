@@ -5,8 +5,9 @@ import type { Prefs } from "../lib/prefs";
 import { durationOf } from "../lib/content";
 import { Setlist } from "./Setlist";
 import { ShareButton } from "./Share";
+import { PeopleButton } from "./People";
 import { ViewControls } from "./Controls";
-import { Icon, fmt } from "./ui";
+import { fmtLong } from "./ui";
 
 interface Props {
   conn: RoomConn;
@@ -37,17 +38,14 @@ export function Lobby({ conn, code, all, prefs, update }: Props) {
   const total = selected.reduce((sum, s) => sum + durationOf(bySlug.get(s) as AartiMeta), 0);
 
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-4 px-4 pb-32 pt-6">
-      <header className="flex items-end justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold leading-none">Aarti Sangam</h1>
-          <p className="mt-1 text-dim">{conn.isController ? "Choose the aartis and their order" : "Waiting for the host to start"}</p>
+    <main className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-4 px-4 pb-32">
+      <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-2 border-b border-line bg-bg/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)] backdrop-blur">
+        <div className="min-w-0">
+          <h1 className="whitespace-nowrap text-2xl font-extrabold leading-none">Aarti Sangam</h1>
+          <p className="mt-1 truncate text-sm text-dim">{conn.isController ? "Choose and order the aartis" : "Waiting for the host"}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 text-dim">
-            <Icon name="users" size={20} />
-            <span className="text-lg font-semibold tabular-nums">{conn.peers}</span>
-          </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <PeopleButton conn={conn} />
           <ShareButton conn={conn} code={code} label />
           <ViewControls prefs={prefs} update={update} script={false} />
         </div>
@@ -56,7 +54,7 @@ export function Lobby({ conn, code, all, prefs, update }: Props) {
       <div className="flex items-baseline justify-between px-1">
         <h2 className="text-xl font-extrabold">Today's pooja</h2>
         <span className="text-dim">
-          {selected.length} selected, {fmt(total)}
+          {selected.length} selected, {fmtLong(total)}
         </span>
       </div>
       <Setlist all={all} selected={selected} canEdit={conn.isController} onChange={push} />

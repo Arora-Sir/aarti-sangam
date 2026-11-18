@@ -29,7 +29,8 @@ export function CreditsSheet({ all, onClose }: { all: AartiMeta[]; onClose: () =
         </ul>
         <p className="mt-3 text-sm text-dim">
           To ask for a recording to be removed, or to correct a credit,{" "}
-          <a className="font-semibold text-accent underline" href={`${REPO_URL}/issues/new/choose`} target="_blank" rel="noreferrer">open an issue</a>.
+          <a className="font-semibold text-accent underline" href={`${REPO_URL}/issues/new/choose`} target="_blank" rel="noreferrer">open an issue</a>{" "}
+          or write to <a className="font-semibold text-accent underline" href="mailto:contact@mohitarora.me">contact@mohitarora.me</a>.
         </p>
       </div>
     </div>

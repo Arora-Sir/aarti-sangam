@@ -65,6 +65,7 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
         {needsPasscode && (
           <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password" autoComplete="off" aria-label="Family passcode" placeholder="Family passcode to host" className="h-12 rounded-2xl border border-line bg-surface px-4 text-center text-lg font-semibold" />
         )}
+        {needsPasscode && <p className="text-center text-sm text-dim">Hint: ask the host</p>}
         <button type="button" disabled={busy || (needsPasscode && !passcode)} onClick={create} className="h-14 rounded-2xl bg-accent text-xl font-extrabold text-on-accent shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60">
           {busy ? "Creating room" : "Host a pooja"}
         </button>

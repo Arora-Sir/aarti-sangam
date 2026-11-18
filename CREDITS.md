@@ -1,6 +1,6 @@
 # Credits
 
-Aarti Sangam does not contain or redistribute any recording. The audio each deployment plays is downloaded by its owner for personal use from the original YouTube videos below. All rights to the recordings belong to the labels and artists. If a rights holder asks for a video to be removed from this list, open an issue and it will be removed.
+Aarti Sangam does not contain or redistribute any recording. The audio each deployment plays is downloaded by its owner for personal use from the original YouTube videos below. All rights to the recordings belong to the labels and artists. If a rights holder asks for a video to be removed from this list, open an issue or write to contact@mohitarora.me and it will be removed.
 
 The aarti and chalisa texts are traditional devotional works. The corrected lyric files in this project are the maintainers' transcriptions made for synchronised reading.
 

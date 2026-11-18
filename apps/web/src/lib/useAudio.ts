@@ -15,6 +15,8 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   connRef.current = conn;
   // NOTE: Time of the last pause or play this hook issued itself, so the element events it causes are not mistaken for the system media controls.
   const ownAt = useRef(0);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   // NOTE: Set while this device waits for the room to confirm a pause or a resume it asked for.
   const awaiting = useRef<{ status: "paused" | "playing"; until: number } | null>(null);
   // NOTE: Set when the sync loop starts the audio, so the first moment of real playback can be checked against the room clock.
@@ -50,7 +52,14 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
       connRef.current.send({ k: "pause" });
     };
     const onPlay = () => {
-      if (!external() || !allowed() || connRef.current.room?.status !== "paused") return;
+      if (!external()) return;
+      // NOTE: With the audio switched off here, the element keeps its media notification. A play from the lock screen must not start sound that the room clock is not driving.
+      if (!enabledRef.current) {
+        ownAt.current = Date.now();
+        a.pause();
+        return;
+      }
+      if (!allowed() || connRef.current.room?.status !== "paused") return;
       const c = connRef.current;
       // NOTE: A resume from the lock screen continues from where this element stopped. The room resumes from its own paused position, so start from that one.
       if (c.room) a.currentTime = positionMs(c.room, c.serverNow()) / 1000;

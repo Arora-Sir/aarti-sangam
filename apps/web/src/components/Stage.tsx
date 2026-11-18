@@ -180,7 +180,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
   // Reading buttons fold away while the aarti plays so the lyrics get the room. Transport stays, and any touch on the footer brings them back.
   const [tools, setTools] = useState(true);
   const [poke, setPoke] = useState(0);
-  // NOTE: A swipe up on the footer, started on the grab handle or anywhere in the bar, brings the hidden reading buttons back like a tap does.
+  // NOTE: A swipe up on the footer, started on the grab handle or anywhere in the bar, brings the reading buttons back like a tap does. A swipe down folds them away again.
   const swipeFrom = useRef<number | null>(null);
   const showTools = () => {
     setTools(true);
@@ -332,7 +332,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
           </div>
         </div>
 
-        <footer onPointerDown={() => setPoke((n) => n + 1)} onTouchStart={(e) => { swipeFrom.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={(e) => { const from = swipeFrom.current; swipeFrom.current = null; const to = e.changedTouches[0]?.clientY; if (from !== null && to !== undefined && from - to > 20) showTools(); }} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
+        <footer onPointerDown={() => setPoke((n) => n + 1)} onTouchStart={(e) => { swipeFrom.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={(e) => { const from = swipeFrom.current; swipeFrom.current = null; const to = e.changedTouches[0]?.clientY; if (from === null || to === undefined) return; if (from - to > 20) showTools(); else if (to - from > 20) setTools(false); }} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
           {/* NOTE: On phones the transport sits above the reading buttons, which slide down out of view while the aarti plays and slide back on any scroll or touch. From the sm breakpoint everything shares one row and nothing folds. */}
           {!tools && !prefs.simple && (
             <button type="button" aria-label="Show text, theme and menu buttons" onClick={showTools} className="mx-auto -mt-1 mb-1 flex h-5 w-full items-center justify-center sm:hidden">

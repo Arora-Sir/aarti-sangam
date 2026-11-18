@@ -362,7 +362,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
                   <div className="flex gap-2 pt-2 sm:contents">
                     <TextControls prefs={prefs} update={update} />
                     <div className="flex flex-[4] gap-1.5 sm:order-3 sm:flex-none sm:gap-2">
-                      <ViewControls prefs={prefs} update={update} onAudio={audioReady ? toggleAudio : undefined} />
+                      <ViewControls prefs={prefs} update={update} onAudio={audioReady ? toggleAudio : undefined} audioMissing={() => setAudioFilesOpen(true)} />
                       <IconButton label="Menu" className="flex-1 sm:flex-none" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>
                     </div>
                   </div>

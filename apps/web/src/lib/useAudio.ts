@@ -11,6 +11,12 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   const lastSeek = useRef(0);
   const room = conn.room;
   const serverNow = conn.serverNow;
+  const connRef = useRef(conn);
+  connRef.current = conn;
+  // NOTE: Time of the last pause or play this hook issued itself, so the element events it causes are not mistaken for the system media controls.
+  const ownAt = useRef(0);
+  // NOTE: Set when this device was paused from outside the page, which keeps the sync loop from restarting the audio until the room itself pauses.
+  const held = useRef(false);
 
   if (!el.current && typeof Audio !== "undefined") {
     el.current = new Audio();
@@ -21,8 +27,36 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   const unlock = useCallback(() => {
     const a = el.current;
     if (!a) return;
-    a.play().then(() => a.pause()).catch(() => undefined);
+    ownAt.current = Date.now();
+    a.play().then(() => {
+      ownAt.current = Date.now();
+      a.pause();
+    }).catch(() => undefined);
     setBlocked(false);
+  }, []);
+
+  // NOTE: The lock screen, a headset button or the notification shade pause the element directly. A host or helper pauses the whole room, anyone else pauses only this device.
+  useEffect(() => {
+    const a = el.current;
+    if (!a) return;
+    const external = () => Date.now() - ownAt.current > 1000;
+    const onPause = () => {
+      if (!external() || a.ended || connRef.current.room?.status !== "playing") return;
+      if (connRef.current.isController) connRef.current.send({ k: "pause" });
+      else held.current = true;
+    };
+    const onPlay = () => {
+      if (!external()) return;
+      held.current = false;
+      const c = connRef.current;
+      if (c.isController && c.room?.status === "paused") c.send({ k: "play" });
+    };
+    a.addEventListener("pause", onPause);
+    a.addEventListener("play", onPlay);
+    return () => {
+      a.removeEventListener("pause", onPause);
+      a.removeEventListener("play", onPlay);
+    };
   }, []);
 
   useEffect(() => {
@@ -34,6 +68,8 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     void savedAudioUrl(slug).then((local) => {
       if (cancelled) return;
       blobUrl = local;
+      held.current = false;
+      ownAt.current = Date.now();
       // NOTE: A lyrics-only deployment has no server audio, so a track with no file on this device stays silent.
       if (local) a.src = local;
       else if (serverAudio) a.src = `/media/${slug}.mp3?room=${code}`;
@@ -49,6 +85,7 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     const a = el.current;
     if (!a) return;
     if (!enabled) {
+      ownAt.current = Date.now();
       a.pause();
       return;
     }
@@ -56,12 +93,19 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
       if (!room || !slug || !a.getAttribute("src")) return;
       const expectedMs = positionMs(room, serverNow());
       if (room.status !== "playing" || expectedMs < 0 || expectedMs >= durationMs) {
-        if (!a.paused) a.pause();
+        // NOTE: A pause from outside the page lasts until the room pauses or the track changes, then the next play resumes normally.
+        if (room.status !== "playing") held.current = false;
+        if (!a.paused) {
+          ownAt.current = Date.now();
+          a.pause();
+        }
         return;
       }
       if (a.paused) {
+        if (held.current) return;
         a.currentTime = expectedMs / 1000;
         a.playbackRate = room.rate ?? 1;
+        ownAt.current = Date.now();
         a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
         return;
       }

@@ -33,7 +33,7 @@ export function TextControls({ prefs, update }: Props) {
 }
 
 /** Bottom-right corner. Theme, script and the audio switch, the same for the host, helpers and guests. */
-export function ViewControls({ prefs, update, onAudio, script = true }: Props & { onAudio?: () => void; script?: boolean }) {
+export function ViewControls({ prefs, update, onAudio, audioMissing, script = true }: Props & { onAudio?: () => void; audioMissing?: () => void; script?: boolean }) {
   return (
     <div className="flex flex-1 gap-1.5 sm:flex-none sm:gap-2">
       <IconButton className="flex-1 sm:flex-none" label={`Theme: ${THEME_LABEL[prefs.theme]}. Tap to change`} onClick={() => update({ theme: next(THEMES, prefs.theme) })}>
@@ -42,6 +42,12 @@ export function ViewControls({ prefs, update, onAudio, script = true }: Props & 
       {script && (
         <IconButton className="flex-1 sm:flex-none" label="Change script" onClick={() => update({ script: next(SCRIPTS, prefs.script) })}>
           <span className="text-base">{SCRIPT_LABEL[prefs.script]}</span>
+        </IconButton>
+      )}
+      {!onAudio && audioMissing && (
+        // NOTE: A deployment with no audio shows the same button faded, and tapping it opens the sheet to add a file from this device.
+        <IconButton className="flex-1 opacity-40 sm:flex-none" label="No audio yet. Tap to add a file from this device" onClick={audioMissing}>
+          <Icon name="volumeOff" />
         </IconButton>
       )}
       {onAudio && (

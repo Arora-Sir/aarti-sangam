@@ -132,5 +132,14 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   /** Ends a pause that came from outside the page. Runs from a tap, and the sync loop then restarts the audio at the room position. */
   const resume = useCallback(() => setHeld(false), [setHeld]);
 
-  return { blocked, unlock, held: heldUi, resume };
+  /** Pauses only this phone, from the on-screen button. The pause lasts until resume, a new track or the room pausing. */
+  const pauseHere = useCallback(() => {
+    const a = el.current;
+    if (!a) return;
+    ownAt.current = Date.now();
+    a.pause();
+    setHeld(true);
+  }, [setHeld]);
+
+  return { blocked, unlock, held: heldUi, resume, pauseHere };
 }

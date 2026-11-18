@@ -154,3 +154,21 @@ describe("room state machine", () => {
     expect(s.index).toBe(0);
   });
 });
+
+describe("input checks", () => {
+  const bad = (setlist: unknown) => applyCommand(lobby(), { k: "setlist", setlist } as never, "host", 0);
+
+  it("rejects a setlist with an odd slug or duration", () => {
+    expect(bad([{ slug: "../x", durationMs: 60_000 }]).ok).toBe(false);
+    expect(bad([{ slug: "a", durationMs: Number.NaN }]).ok).toBe(false);
+    expect(bad([{ slug: "a", durationMs: 99_999_999 }]).ok).toBe(false);
+    expect(bad("nope").ok).toBe(false);
+  });
+
+  it("rejects a seek or goto that is not a number", () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = apply(s, { k: "start" }, "host", 0);
+    expect(applyCommand(s, { k: "seek", ms: Number.NaN }, "host", 10).ok).toBe(false);
+    expect(applyCommand(s, { k: "goto", index: 1.5 }, "host", 10).ok).toBe(false);
+  });
+});

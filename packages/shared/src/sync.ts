@@ -74,7 +74,10 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
 
   switch (cmd.k) {
     case "setlist": {
-      if (cmd.setlist.length > 20) return fail("Too many aartis");
+      if (!Array.isArray(cmd.setlist) || cmd.setlist.length > 20) return fail("Too many aartis");
+      // NOTE: A slug and a duration come from a connected device, so both are checked before they reach the shared clock.
+      const valid = cmd.setlist.every((t) => typeof t?.slug === "string" && /^[a-z0-9-]{1,64}$/.test(t.slug) && Number.isFinite(t.durationMs) && t.durationMs >= 1000 && t.durationMs <= 3_600_000);
+      if (!valid) return fail("Invalid aarti list");
       const current = state.setlist[state.index]?.slug;
       const keep = current ? cmd.setlist.findIndex((t) => t.slug === current) : -1;
       if (state.status === "lobby" || keep === -1) {
@@ -95,6 +98,7 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
       return bump({ status: "paused", anchorServerMs: now, anchorMediaMs: Math.min(pos, dur) });
     case "seek":
       if (state.status === "lobby") return fail("Start the pooja first");
+      if (!Number.isFinite(cmd.ms)) return fail("Invalid position");
       return bump({ anchorServerMs: now, anchorMediaMs: Math.max(0, Math.min(cmd.ms, dur)), status: state.status === "ended" ? "paused" : state.status });
     case "rate": {
       if (!Number.isFinite(cmd.rate)) return fail("Invalid speed");
@@ -110,6 +114,7 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
     case "prev":
     case "goto": {
       if (state.status === "lobby") return fail("Start the pooja first");
+      if (cmd.k === "goto" && !Number.isInteger(cmd.index)) return fail("Invalid position");
       let target = cmd.k === "next" ? state.index + 1 : cmd.k === "prev" ? (pos > 3000 ? state.index : state.index - 1) : cmd.index;
       target = Math.max(0, target);
       if (target >= state.setlist.length) return bump({ status: "ended", index: state.setlist.length - 1, anchorServerMs: now, anchorMediaMs: dur });

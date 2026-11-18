@@ -1,6 +1,8 @@
+import { CREATE_POLICY, PASSCODE_POLICY, PROBE_POLICY, clientKey } from "@aarti/shared";
+import { Guard, ask } from "./guard";
 import { RoomDO, type Env } from "./room";
 
-export { RoomDO };
+export { Guard, RoomDO };
 
 // NOTE: The alphabet drops 0, O, 1, I and L so a code read aloud across a room is hard to mistype.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -34,54 +36,111 @@ async function serveMedia(req: Request, env: Env, url: URL): Promise<Response> {
   return new Response(buf.slice(start, end + 1), { status: 206, headers });
 }
 
-/** Compares two strings without leaking where they differ. */
-function same(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
+/** Compares two secrets by their SHA-256 digests, so neither the content nor the length of the real one shows in the timing. */
+async function same(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))]);
+  const ax = new Uint8Array(x);
+  const by = new Uint8Array(y);
   let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  for (let i = 0; i < ax.length; i++) diff |= (ax[i] as number) ^ (by[i] as number);
   return diff === 0;
 }
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
+
+const tooMany = (retryAfterSec: number) => json({ error: "rate", retryAfterSec }, 429, { "retry-after": String(retryAfterSec) });
+
+// NOTE: The page loads only its own scripts, styles, fonts and media. Sockets may go to any wss host because older Safari does not count wss as same origin.
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' wss:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+/** Adds the security headers to every ordinary response. A socket upgrade is returned untouched. */
+function secure(res: Response): Response {
+  if (res.status === 101) return res;
+  const out = new Response(res.body, res);
+  out.headers.set("content-security-policy", CSP);
+  out.headers.set("x-content-type-options", "nosniff");
+  out.headers.set("x-frame-options", "DENY");
+  out.headers.set("referrer-policy", "no-referrer");
+  out.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  out.headers.set("cross-origin-opener-policy", "same-origin");
+  out.headers.set("strict-transport-security", "max-age=31536000");
+  return out;
+}
+
+/** A browser always sends Origin on a socket and on a cross site POST. Anything that names another site is refused. */
+function foreignOrigin(req: Request, url: URL): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== url.host;
+  } catch {
+    return true;
+  }
+}
+
+async function route(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const stubFor = (code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
+  // NOTE: The key is the connecting address, so a private window, cleared storage or another browser does not reset a lockout.
+  const client = clientKey(req.headers.get("cf-connecting-ip") ?? (url.hostname === "localhost" ? "local" : null));
+
+  if (url.pathname === "/api/config") return json({ passcode: !!env.FAMILY_PASSCODE });
+
+  if (url.pathname === "/api/room" && req.method === "POST") {
+    if (foreignOrigin(req, url)) return json({ error: "origin" }, 403);
+    if (env.FAMILY_PASSCODE) {
+      const lock = await ask(env, "pw", client, "peek", PASSCODE_POLICY);
+      if (!lock.allowed) return tooMany(lock.retryAfterSec);
+      const given = req.headers.get("x-passcode") ?? "";
+      if (given.length > 200 || !(await same(given, env.FAMILY_PASSCODE))) {
+        const miss = await ask(env, "pw", client, "hit", PASSCODE_POLICY);
+        return miss.allowed ? json({ error: "passcode" }, 401) : tooMany(miss.retryAfterSec);
+      }
+    }
+    const made = await ask(env, "make", client, "hit", CREATE_POLICY);
+    if (!made.allowed) return tooMany(made.retryAfterSec);
+    const code = makeCode();
+    const hostToken = crypto.randomUUID();
+    await stubFor(code).fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, hostToken }) });
+    return json({ code, hostToken });
+  }
+
+  const exists = url.pathname.match(/^\/api\/room\/([A-Z2-9]{5})$/);
+  const ws = url.pathname.match(/^\/ws\/([A-Z2-9]{5})$/);
+  if (exists || ws) {
+    // NOTE: Looking up a code and joining a socket are the two ways to test a guess, so both share one limit per client.
+    const probe = await ask(env, "probe", client, "hit", PROBE_POLICY);
+    if (!probe.allowed) return tooMany(probe.retryAfterSec);
+  }
+  if (exists) {
+    const found = (await (await stubFor(exists[1] as string).fetch("https://room/exists")).text()) === "1";
+    return json({ exists: found }, found ? 200 : 404);
+  }
+  if (ws) {
+    if (foreignOrigin(req, url)) return new Response("Forbidden", { status: 403 });
+    return stubFor(ws[1] as string).fetch(req);
+  }
+
+  if (url.pathname.startsWith("/media/")) {
+    // NOTE: Audio is only served while a live room code accompanies the request, which keeps the files off the open web.
+    // NOTE: Local development skips the gate so the timing studio can play audio without a room. A deployed Worker never sees these hostnames.
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    const code = (url.searchParams.get("room") ?? "").toUpperCase();
+    if (!local) {
+      if (!CODE_RE.test(code)) return new Response("Forbidden", { status: 403 });
+      const found = (await (await stubFor(code).fetch("https://room/exists")).text()) === "1";
+      if (!found) return new Response("Forbidden", { status: 403 });
+    }
+    return serveMedia(req, env, url);
+  }
+
+  return env.ASSETS.fetch(req);
+}
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    const stubFor = (code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
-
-    if (url.pathname === "/api/config") return json({ passcode: !!env.FAMILY_PASSCODE });
-
-    if (url.pathname === "/api/room" && req.method === "POST") {
-      if (env.FAMILY_PASSCODE && !same(req.headers.get("x-passcode") ?? "", env.FAMILY_PASSCODE)) return json({ error: "passcode" }, 401);
-      const code = makeCode();
-      const hostToken = crypto.randomUUID();
-      await stubFor(code).fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, hostToken }) });
-      return json({ code, hostToken });
-    }
-
-    const exists = url.pathname.match(/^\/api\/room\/([A-Z2-9]{5})$/);
-    if (exists) {
-      const found = (await (await stubFor(exists[1] as string).fetch("https://room/exists")).text()) === "1";
-      return json({ exists: found }, found ? 200 : 404);
-    }
-
-    const ws = url.pathname.match(/^\/ws\/([A-Z2-9]{5})$/);
-    if (ws) return stubFor(ws[1] as string).fetch(req);
-
-    if (url.pathname.startsWith("/media/")) {
-      // NOTE: Audio is only served while a live room code accompanies the request, which keeps the files off the open web.
-      // NOTE: Local development skips the gate so the timing studio can play audio without a room. A deployed Worker never sees these hostnames.
-      const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-      const code = (url.searchParams.get("room") ?? "").toUpperCase();
-      if (!local) {
-        if (!CODE_RE.test(code)) return new Response("Forbidden", { status: 403 });
-        const found = (await (await stubFor(code).fetch("https://room/exists")).text()) === "1";
-        if (!found) return new Response("Forbidden", { status: 403 });
-      }
-      return serveMedia(req, env, url);
-    }
-
-    return env.ASSETS.fetch(req);
+    return secure(await route(req, env));
   },
 } satisfies ExportedHandler<Env>;

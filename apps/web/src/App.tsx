@@ -32,6 +32,12 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
     setError(null);
     try {
       const r = await fetch("/api/room", { method: "POST", headers: passcode ? { "x-passcode": passcode } : {} });
+      if (r.status === 429) {
+        const wait = Math.max(1, Math.ceil(Number(r.headers.get("retry-after") ?? "60") / 60));
+        setError(`Too many tries. Please wait about ${wait} ${wait === 1 ? "minute" : "minutes"} and try again.`);
+        setBusy(false);
+        return;
+      }
       if (r.status === 401) {
         setError("That family passcode is not right.");
         setBusy(false);

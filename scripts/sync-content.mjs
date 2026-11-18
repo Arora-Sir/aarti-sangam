@@ -45,13 +45,25 @@ if (noAudio) {
 // NOTE: The index records whether audio shipped, so a lyrics-only deployment hides the audio controls.
 writeFileSync(join(out, "index.json"), JSON.stringify({ aartis, hasAudio }));
 
-// NOTE: A private family site asks search engines to skip it. The Worker serves these static files straight from the assets layer.
+// NOTE: The Worker serves static files straight from the assets layer without running its code, so their security headers live in a generated _headers file.
 const publicDir = join(root, "apps", "web", "public");
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' wss:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const headers = [
+  "/*",
+  `  Content-Security-Policy: ${csp}`,
+  "  X-Content-Type-Options: nosniff",
+  "  X-Frame-Options: DENY",
+  "  Referrer-Policy: no-referrer",
+  "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()",
+  "  Cross-Origin-Opener-Policy: same-origin",
+  "  Strict-Transport-Security: max-age=31536000",
+];
+// NOTE: A private family site also asks search engines to skip it.
 if (process.argv.includes("--noindex")) {
   writeFileSync(join(publicDir, "robots.txt"), ["User-agent: *", "Disallow: /", ""].join("\n"));
-  writeFileSync(join(publicDir, "_headers"), ["/*", "  X-Robots-Tag: noindex, nofollow", ""].join("\n"));
+  headers.push("  X-Robots-Tag: noindex, nofollow");
   console.log("search engines: asked to skip this site (--noindex)");
 } else {
   rmSync(join(publicDir, "robots.txt"), { force: true });
-  rmSync(join(publicDir, "_headers"), { force: true });
 }
+writeFileSync(join(publicDir, "_headers"), [...headers, ""].join("\n"));

@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { Guard } from "./guard";
 import {
   applyCommand,
   newRoom,
@@ -12,6 +13,8 @@ import {
 
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
+  /** Per client counters for lockouts and rate limits. */
+  GUARD: DurableObjectNamespace<Guard>;
   ASSETS: Fetcher;
   /** When set, creating a room needs this passcode. Joining a room never does. */
   FAMILY_PASSCODE?: string;
@@ -28,6 +31,11 @@ interface Attachment {
 
 const IDLE_EXPIRY_MS = 12 * 60 * 60 * 1000;
 const MAX_MESSAGE_BYTES = 8 * 1024;
+// NOTE: A family room has a few dozen phones at most, so these caps are generous for real use and stop a flood.
+const MAX_SOCKETS = 80;
+const BURST_WINDOW_MS = 5_000;
+const BURST_DROP = 40;
+const BURST_CLOSE = 120;
 
 const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto", "rate", "offset"]);
 
@@ -84,6 +92,7 @@ export class RoomDO extends DurableObject<Env> {
     if (url.pathname === "/exists") return new Response((await this.load()) ? "1" : "0");
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
     if (!(await this.load())) return new Response("Room not found", { status: 404 });
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response("Room is full", { status: 503 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
@@ -91,7 +100,27 @@ export class RoomDO extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  // NOTE: Message counts live in memory per socket. A hibernation resets them, which is harmless because a flood keeps the room awake.
+  private bursts = new Map<WebSocket, { start: number; n: number }>();
+
+  /** True when this socket is sending faster than any real client would. A long flood closes the socket. */
+  private flooding(ws: WebSocket, now: number): boolean {
+    let b = this.bursts.get(ws);
+    if (!b || now - b.start >= BURST_WINDOW_MS) {
+      b = { start: now, n: 0 };
+      this.bursts.set(ws, b);
+    }
+    b.n++;
+    if (b.n > BURST_CLOSE) {
+      ws.close(1008, "Too many messages");
+      this.bursts.delete(ws);
+      return true;
+    }
+    return b.n > BURST_DROP;
+  }
+
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    if (this.flooding(ws, Date.now())) return;
     const msg = parse(raw);
     if (!msg) return;
     if (msg.t === "ping") return this.send(ws, { t: "pong", c: msg.c, s: Date.now() });
@@ -126,6 +155,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
+    this.bursts.delete(ws);
     const state = await this.load();
     if (!state) return;
     // NOTE: getWebSockets still lists the closing socket inside this handler, so it is excluded from the roster.

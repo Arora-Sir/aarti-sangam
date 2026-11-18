@@ -15,6 +15,10 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   connRef.current = conn;
   // NOTE: Time of the last pause or play this hook issued itself, so the element events it causes are not mistaken for the system media controls.
   const ownAt = useRef(0);
+  // NOTE: Set while this device waits for the room to confirm a pause or a resume it asked for.
+  const awaiting = useRef<{ status: "paused" | "playing"; until: number } | null>(null);
+  // NOTE: Set when the sync loop starts the audio, so the first moment of real playback can be checked against the room clock.
+  const resync = useRef(false);
 
   if (!el.current && typeof Audio !== "undefined") {
     el.current = new Audio();
@@ -41,17 +45,34 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     const allowed = () => connRef.current.isController || connRef.current.room?.guestPause === true;
     const onPause = () => {
       if (!external() || a.ended || connRef.current.room?.status !== "playing" || !allowed()) return;
+      // NOTE: The room answers a moment later. Until it does, the sync loop must not see a paused element in a playing room and start it again.
+      awaiting.current = { status: "paused", until: Date.now() + 3000 };
       connRef.current.send({ k: "pause" });
     };
     const onPlay = () => {
       if (!external() || !allowed() || connRef.current.room?.status !== "paused") return;
-      connRef.current.send({ k: "play" });
+      const c = connRef.current;
+      // NOTE: A resume from the lock screen continues from where this element stopped. The room resumes from its own paused position, so start from that one.
+      if (c.room) a.currentTime = positionMs(c.room, c.serverNow()) / 1000;
+      awaiting.current = { status: "playing", until: Date.now() + 3000 };
+      c.send({ k: "play" });
+    };
+    // NOTE: Starting after a seek takes a moment on a phone, so the first position is a little late. The audio is buffered by then, and a second seek lands almost at once, which closes the gap now instead of through a slow speed nudge.
+    const onPlaying = () => {
+      if (!resync.current) return;
+      resync.current = false;
+      const c = connRef.current;
+      if (!c.room || c.room.status !== "playing") return;
+      const expected = positionMs(c.room, c.serverNow());
+      if (Math.abs(a.currentTime * 1000 - expected) > 100) a.currentTime = expected / 1000;
     };
     a.addEventListener("pause", onPause);
     a.addEventListener("play", onPlay);
+    a.addEventListener("playing", onPlaying);
     return () => {
       a.removeEventListener("pause", onPause);
       a.removeEventListener("play", onPlay);
+      a.removeEventListener("playing", onPlaying);
     };
   }, []);
 
@@ -86,6 +107,12 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     }
     const timer = setInterval(() => {
       if (!room || !slug || !a.getAttribute("src")) return;
+      const wait = awaiting.current;
+      if (wait) {
+        // NOTE: This device just asked the room to pause or resume. Hold still until the room agrees or three seconds pass.
+        if (room.status === wait.status || Date.now() > wait.until) awaiting.current = null;
+        else return;
+      }
       const expectedMs = positionMs(room, serverNow());
       if (room.status !== "playing" || expectedMs < 0 || expectedMs >= durationMs) {
         if (!a.paused) {
@@ -98,6 +125,7 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
         a.currentTime = expectedMs / 1000;
         a.playbackRate = room.rate ?? 1;
         ownAt.current = Date.now();
+        resync.current = true;
         a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
         return;
       }

@@ -52,14 +52,19 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
   }, [unlock]);
 
-  // NOTE: After a refresh the browser blocks sound until a real tap or key press. A touch only counts when the finger lifts, and a scroll or swipe never counts, so the listener waits for pointerup and keeps trying until the audio starts.
+  // NOTE: After a refresh the browser blocks sound until a real tap or key press. The first tap or key while blocked only starts the audio. It is swallowed before anything else sees it, so it cannot jump the room to a lyric line or press a button. A scroll or swipe never counts, and if the audio still cannot start, the next tap behaves normally.
   useEffect(() => {
     if (!blocked) return;
-    document.addEventListener("pointerup", start);
-    document.addEventListener("keydown", start);
+    const swallow = (e: Event) => {
+      e.stopPropagation();
+      e.preventDefault();
+      start();
+    };
+    document.addEventListener("click", swallow, { capture: true, once: true });
+    document.addEventListener("keydown", swallow, { capture: true, once: true });
     return () => {
-      document.removeEventListener("pointerup", start);
-      document.removeEventListener("keydown", start);
+      document.removeEventListener("click", swallow, { capture: true });
+      document.removeEventListener("keydown", swallow, { capture: true });
     };
   }, [blocked, start]);
 

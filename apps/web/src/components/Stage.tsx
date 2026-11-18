@@ -138,6 +138,8 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
   const local = useLocalAudio();
   // NOTE: Audio is available from the server on a family deployment, or from files on this device anywhere.
   const audioReady = hasAudio || local.slugs.length > 0;
+  // NOTE: Guests get a pause button only while the host has switched it on, and only while there is something to pause or resume.
+  const guestTransport = !conn.isController && room?.guestPause === true && (room.status === "playing" || room.status === "paused");
   const audio = useAudio(conn, code, track?.slug, duration, prefs.audio && audioReady, hasAudio, local.slugs.join(","));
   const offline = useOfflineAudio(room?.setlist.map((t) => t.slug) ?? [], code);
 
@@ -317,18 +319,15 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
             )}
             {inGap && upcoming && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-center text-sm font-semibold text-accent shadow">Next: {upcoming.titleHi} in {gapLeft}s</div>}
             {speed !== 1 && !conn.isController && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-sm font-extrabold text-accent shadow">Speed {speed}x</div>}
-            {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">{conn.isController ? "Paused" : "Paused by host"}</div>}
+            {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">{conn.isController || room.guestPause ? "Paused" : "Paused by host"}</div>}
             {conn.error && <div role="alert" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent shadow">{conn.error}</div>}
             {audio.blocked && prefs.audio && (
               <button type="button" onClick={audio.unlock} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Tap to enable audio</button>
             )}
-            {audio.held && prefs.audio && room.status === "playing" && (
-              <button type="button" onClick={audio.resume} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Audio paused here. Tap to resume</button>
-            )}
           </div>
         </div>
 
-        <footer onPointerDown={() => setPoke((n) => n + 1)} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController ? "hidden" : ""}`}>
+        <footer onPointerDown={() => setPoke((n) => n + 1)} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
           {/* NOTE: On phones the transport sits above the reading buttons, which slide down out of view while the aarti plays and slide back on any scroll or touch. From the sm breakpoint everything shares one row and nothing folds. */}
           {!tools && !prefs.simple && (
             <button type="button" aria-label="Show text, theme and menu buttons" onClick={showTools} className="mx-auto -mt-1 mb-1 flex h-5 w-full items-center justify-center sm:hidden">
@@ -359,13 +358,19 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
                 )}
               </div>
             )}
+            {guestTransport && (
+              // NOTE: The host allowed guests to pause, so every guest gets this one button. It pauses and resumes the whole room and nothing else.
+              <div className={prefs.simple ? "flex w-full justify-center" : "flex w-full justify-center sm:order-2 sm:w-auto"}>
+                <IconButton label={playing ? "Pause for everyone" : "Resume for everyone"} active className={prefs.simple ? "h-16! min-w-20!" : ""} onClick={() => conn.send({ k: playing ? "pause" : "play" })}><Icon name={playing ? "pause" : "play"} size={prefs.simple ? 34 : 26} /></IconButton>
+              </div>
+            )}
             {!prefs.simple && (
               <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out sm:contents ${tools ? "max-sm:grid-rows-[1fr]" : "max-sm:pointer-events-none max-sm:grid-rows-[0fr] max-sm:opacity-0"}`}>
                 <div className="overflow-hidden sm:contents">
                   <div className="flex gap-2 pt-2 sm:contents">
                     <TextControls prefs={prefs} update={update} />
                     <div className="flex flex-[4] gap-1.5 sm:order-3 sm:flex-none sm:gap-2">
-                      <ViewControls prefs={prefs} update={update} onAudio={audioReady ? toggleAudio : undefined} audioMissing={() => setAudioFilesOpen(true)} onHold={!conn.isController && room.guestPause && prefs.audio && audioReady && room.status === "playing" ? (audio.held ? audio.resume : audio.pauseHere) : undefined} held={audio.held} />
+                      <ViewControls prefs={prefs} update={update} onAudio={audioReady ? toggleAudio : undefined} audioMissing={() => setAudioFilesOpen(true)} />
                       <IconButton label="Menu" className="flex-1 sm:flex-none" onClick={() => setMenu(true)}><Icon name="list" /></IconButton>
                     </div>
                   </div>
@@ -475,8 +480,8 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
               {conn.isController && (
                 <label className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
                   <span>
-                    <span className="block text-lg font-semibold">Guests can pause their audio</span>
-                    <span className="block text-sm text-dim">Off keeps every phone playing in step. On lets a guest pause their own audio from the lock screen and tap to resume.</span>
+                    <span className="block text-lg font-semibold">Guests can pause the aarti</span>
+                    <span className="block text-sm text-dim">Off keeps playback with the host. On gives every guest a pause and resume button that stops and restarts the aarti for the whole room.</span>
                   </span>
                   <input type="checkbox" checked={room.guestPause === true} onChange={(e) => conn.send({ k: "guestpause", on: e.target.checked })} className="h-7 w-7 accent-[var(--accent)]" />
                 </label>

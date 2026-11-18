@@ -180,6 +180,32 @@ describe("long tracks", () => {
   });
 });
 
+describe("guests pausing the room", () => {
+  const playing = () => {
+    let s = apply(lobby(), { k: "setlist", setlist: tracks }, "host", 0);
+    s = apply(s, { k: "start" }, "host", 0);
+    return s;
+  };
+
+  it("lets a guest pause and resume only when the host allows it", () => {
+    const s = playing();
+    expect(applyCommand(s, { k: "pause" }, "guest", 1000).ok).toBe(false);
+    const allowed = apply(s, { k: "guestpause", on: true }, "host", 500);
+    const paused = applyCommand(allowed, { k: "pause" }, "guest", 1000);
+    expect(paused.ok && paused.state.status).toBe("paused");
+    if (!paused.ok) return;
+    const resumed = applyCommand(paused.state, { k: "play" }, "guest", 2000);
+    expect(resumed.ok && resumed.state.status).toBe("playing");
+  });
+
+  it("keeps skip, seek and speed with the host even when guests may pause", () => {
+    const allowed = apply(playing(), { k: "guestpause", on: true }, "host", 500);
+    for (const cmd of [{ k: "next" }, { k: "prev" }, { k: "seek", ms: 5000 }, { k: "rate", rate: 2 }, { k: "goto", index: 1 }, { k: "guestpause", on: false }] as const) {
+      expect(applyCommand(allowed, cmd, "guest", 1000).ok).toBe(false);
+    }
+  });
+});
+
 describe("guest pause setting", () => {
   it("lets the host switch it and keeps guests out", () => {
     const on = applyCommand(lobby(), { k: "guestpause", on: true }, "host", 0);

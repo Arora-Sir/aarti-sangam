@@ -67,7 +67,9 @@ const fail = (error: string): Reduced => ({ ok: false, error });
 export function applyCommand(state: RoomState, cmd: Command, actor: string, now: number): Reduced {
   const isHost = actor === state.hostId;
   const canControl = isHost || state.coHosts.includes(actor) || actor === "system";
-  if (!canControl) return fail("Only the host can do that");
+  // NOTE: When the host allows it, any device may pause and resume the room. Everything else stays with the host and helpers.
+  const guestOk = state.guestPause === true && (cmd.k === "pause" || cmd.k === "play");
+  if (!canControl && !guestOk) return fail("Only the host can do that");
   const bump = (patch: Partial<RoomState>): Reduced => ({ ok: true, state: { ...state, ...patch, version: state.version + 1 } });
   const pos = positionMs(state, now);
   const dur = currentDuration(state);

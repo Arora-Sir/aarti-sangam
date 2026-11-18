@@ -27,7 +27,7 @@ export interface RoomState {
   // NOTE: When the host shares lyrics timing, every device uses offsetMs instead of its own preference.
   offsetShared?: boolean;
   offsetMs?: number;
-  // NOTE: When the host allows it, a guest can pause the audio on their own phone from the lock screen or notification shade. Otherwise the audio restarts in step.
+  // NOTE: When the host allows it, any guest can pause and resume the whole room. Seek, skip and speed stay with the host and helpers.
   guestPause?: boolean;
 }
 

@@ -45,7 +45,7 @@ Cloudflare Worker (aarti.example.com)
 - **Durable Object per room with hibernation.** Idle rooms cost nothing and the single-threaded object removes the need for locks when applying host commands.
 - **Human-corrected lyrics as the source of truth.** The PDF text extracts with broken glyphs and mixes spelling variants, so a reviewed text file per aarti replaces it.
 - **Forced alignment with a studio fallback.** Automatic timing is checked against a waveform and any line can be retimed by tapping, so a poor alignment never blocks a track.
-- **Host-only transport.** Guests change how they see the lyrics but not what plays, which prevents accidental skips during the pooja.
+- **Host-only transport.** Guests change how they see the lyrics but not what plays, which prevents accidental skips during the pooja. A host can switch on one exception, a guest pause and resume button for the whole room, and seek, skip and speed stay with the host.
 - **Helper link instead of per-guest promotion.** The host shares a second secret link and anyone who joins with it may control playback. This avoids listing and naming guests in the room.
 - **Alarm-driven hand over.** The Durable Object sets an alarm for the end of the current track plus the gap and advances the room itself, so playback continues even if the host phone sleeps.
 - **Media gated by room code.** The Worker serves `/media/*` only with a live room code in the query string, which keeps the audio off the open web.

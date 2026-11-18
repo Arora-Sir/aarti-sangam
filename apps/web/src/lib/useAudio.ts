@@ -15,13 +15,6 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
   connRef.current = conn;
   // NOTE: Time of the last pause or play this hook issued itself, so the element events it causes are not mistaken for the system media controls.
   const ownAt = useRef(0);
-  // NOTE: Set when this device was paused from outside the page, which keeps the sync loop from restarting the audio until the room itself pauses.
-  const held = useRef(false);
-  const [heldUi, setHeldUi] = useState(false);
-  const setHeld = useCallback((v: boolean) => {
-    held.current = v;
-    setHeldUi(v);
-  }, []);
 
   if (!el.current && typeof Audio !== "undefined") {
     el.current = new Audio();
@@ -40,22 +33,19 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     setBlocked(false);
   }, []);
 
-  // NOTE: The lock screen, a headset button or the notification shade pause the element directly. A host or helper pauses the whole room, anyone else pauses only this device.
+  // NOTE: The lock screen, a headset button or the notification shade pause the element directly. That pauses the whole room for a host, a helper and any guest the host allowed. Otherwise the sync loop restarts the audio so the phone stays in step.
   useEffect(() => {
     const a = el.current;
     if (!a) return;
     const external = () => Date.now() - ownAt.current > 1000;
+    const allowed = () => connRef.current.isController || connRef.current.room?.guestPause === true;
     const onPause = () => {
-      if (!external() || a.ended || connRef.current.room?.status !== "playing") return;
-      if (connRef.current.isController) connRef.current.send({ k: "pause" });
-      // NOTE: A guest pause only sticks when the host allows it. Otherwise the sync loop restarts the audio so every phone stays in step.
-      else if (connRef.current.room?.guestPause) setHeld(true);
+      if (!external() || a.ended || connRef.current.room?.status !== "playing" || !allowed()) return;
+      connRef.current.send({ k: "pause" });
     };
     const onPlay = () => {
-      if (!external()) return;
-      setHeld(false);
-      const c = connRef.current;
-      if (c.isController && c.room?.status === "paused") c.send({ k: "play" });
+      if (!external() || !allowed() || connRef.current.room?.status !== "paused") return;
+      connRef.current.send({ k: "play" });
     };
     a.addEventListener("pause", onPause);
     a.addEventListener("play", onPlay);
@@ -63,7 +53,7 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
       a.removeEventListener("pause", onPause);
       a.removeEventListener("play", onPlay);
     };
-  }, [setHeld]);
+  }, []);
 
   useEffect(() => {
     const a = el.current;
@@ -74,7 +64,6 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     void savedAudioUrl(slug).then((local) => {
       if (cancelled) return;
       blobUrl = local;
-      setHeld(false);
       ownAt.current = Date.now();
       // NOTE: A lyrics-only deployment has no server audio, so a track with no file on this device stays silent.
       if (local) a.src = local;
@@ -99,8 +88,6 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
       if (!room || !slug || !a.getAttribute("src")) return;
       const expectedMs = positionMs(room, serverNow());
       if (room.status !== "playing" || expectedMs < 0 || expectedMs >= durationMs) {
-        // NOTE: A pause from outside the page lasts until the room pauses or the track changes, then the next play resumes normally.
-        if (room.status !== "playing" && held.current) setHeld(false);
         if (!a.paused) {
           ownAt.current = Date.now();
           a.pause();
@@ -108,7 +95,6 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
         return;
       }
       if (a.paused) {
-        if (held.current) return;
         a.currentTime = expectedMs / 1000;
         a.playbackRate = room.rate ?? 1;
         ownAt.current = Date.now();
@@ -129,17 +115,5 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     return () => clearInterval(timer);
   }, [enabled, room, slug, durationMs, serverNow]);
 
-  /** Ends a pause that came from outside the page. Runs from a tap, and the sync loop then restarts the audio at the room position. */
-  const resume = useCallback(() => setHeld(false), [setHeld]);
-
-  /** Pauses only this phone, from the on-screen button. The pause lasts until resume, a new track or the room pausing. */
-  const pauseHere = useCallback(() => {
-    const a = el.current;
-    if (!a) return;
-    ownAt.current = Date.now();
-    a.pause();
-    setHeld(true);
-  }, [setHeld]);
-
-  return { blocked, unlock, held: heldUi, resume, pauseHere };
+  return { blocked, unlock };
 }

@@ -111,16 +111,20 @@ async function route(req: Request, env: Env): Promise<Response> {
   const ws = url.pathname.match(/^\/ws\/([A-Z2-9]{5})$/);
   if (exists || ws) {
     // NOTE: Looking up a code and joining a socket are the two ways to test a guess, so both share one limit per client.
-    const probe = await ask(env, "probe", client, "hit", PROBE_POLICY);
+    // NOTE: Only a code that names no room counts against the limit. A phone that reconnects to a live room is never slowed down, however often it does.
+    const probe = await ask(env, "probe", client, "peek", PROBE_POLICY);
     if (!probe.allowed) return tooMany(probe.retryAfterSec);
   }
   if (exists) {
     const found = (await (await stubFor(exists[1] as string).fetch("https://room/exists")).text()) === "1";
+    if (!found) await ask(env, "probe", client, "hit", PROBE_POLICY);
     return json({ exists: found }, found ? 200 : 404);
   }
   if (ws) {
     if (foreignOrigin(req, url)) return new Response("Forbidden", { status: 403 });
-    return stubFor(ws[1] as string).fetch(req);
+    const res = await stubFor(ws[1] as string).fetch(req);
+    if (res.status === 404) await ask(env, "probe", client, "hit", PROBE_POLICY);
+    return res;
   }
 
   if (url.pathname.startsWith("/media/")) {

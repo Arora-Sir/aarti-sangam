@@ -37,7 +37,7 @@ const BURST_WINDOW_MS = 5_000;
 const BURST_DROP = 40;
 const BURST_CLOSE = 120;
 
-const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto", "rate", "offset"]);
+const COMMAND_KINDS = new Set(["setlist", "start", "play", "pause", "seek", "next", "prev", "goto", "rate", "offset", "guestpause"]);
 
 function parse(raw: string | ArrayBuffer): ClientMsg | null {
   if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return null;

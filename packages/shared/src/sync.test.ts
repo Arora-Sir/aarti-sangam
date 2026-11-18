@@ -161,7 +161,7 @@ describe("input checks", () => {
   it("rejects a setlist with an odd slug or duration", () => {
     expect(bad([{ slug: "../x", durationMs: 60_000 }]).ok).toBe(false);
     expect(bad([{ slug: "a", durationMs: Number.NaN }]).ok).toBe(false);
-    expect(bad([{ slug: "a", durationMs: 99_999_999 }]).ok).toBe(false);
+    expect(bad([{ slug: "a", durationMs: 99_999_999_999 }]).ok).toBe(false);
     expect(bad("nope").ok).toBe(false);
   });
 
@@ -170,5 +170,20 @@ describe("input checks", () => {
     s = apply(s, { k: "start" }, "host", 0);
     expect(applyCommand(s, { k: "seek", ms: Number.NaN }, "host", 10).ok).toBe(false);
     expect(applyCommand(s, { k: "goto", index: 1.5 }, "host", 10).ok).toBe(false);
+  });
+});
+
+describe("long tracks", () => {
+  it("accepts a three hour recording", () => {
+    const r = applyCommand(lobby(), { k: "setlist", setlist: [{ slug: "long-one", durationMs: 3 * 60 * 60 * 1000 }] }, "host", 0);
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe("guest pause setting", () => {
+  it("lets the host switch it and keeps guests out", () => {
+    const on = applyCommand(lobby(), { k: "guestpause", on: true }, "host", 0);
+    expect(on.ok && on.state.guestPause).toBe(true);
+    expect(applyCommand(lobby(), { k: "guestpause", on: true }, "guest", 0).ok).toBe(false);
   });
 });

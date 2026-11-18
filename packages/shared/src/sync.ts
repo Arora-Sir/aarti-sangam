@@ -1,4 +1,4 @@
-import { MAX_RATE, MIN_RATE, TRACK_GAP_MS, type Command, type RoomState } from "./protocol";
+import { MAX_RATE, MAX_TRACK_MS, MIN_RATE, TRACK_GAP_MS, type Command, type RoomState } from "./protocol";
 
 export interface ClockSample {
   rtt: number;
@@ -76,7 +76,7 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
     case "setlist": {
       if (!Array.isArray(cmd.setlist) || cmd.setlist.length > 20) return fail("Too many aartis");
       // NOTE: A slug and a duration come from a connected device, so both are checked before they reach the shared clock.
-      const valid = cmd.setlist.every((t) => typeof t?.slug === "string" && /^[a-z0-9-]{1,64}$/.test(t.slug) && Number.isFinite(t.durationMs) && t.durationMs >= 1000 && t.durationMs <= 3_600_000);
+      const valid = cmd.setlist.every((t) => typeof t?.slug === "string" && /^[a-z0-9-]{1,64}$/.test(t.slug) && Number.isFinite(t.durationMs) && t.durationMs >= 1000 && t.durationMs <= MAX_TRACK_MS);
       if (!valid) return fail("Invalid aarti list");
       const current = state.setlist[state.index]?.slug;
       const keep = current ? cmd.setlist.findIndex((t) => t.slug === current) : -1;
@@ -110,6 +110,8 @@ export function applyCommand(state: RoomState, cmd: Command, actor: string, now:
       if (!Number.isFinite(cmd.ms)) return fail("Invalid timing");
       return bump({ offsetMs: Math.min(1000, Math.max(-1000, Math.round(cmd.ms))), offsetShared: cmd.shared === true });
     }
+    case "guestpause":
+      return bump({ guestPause: cmd.on === true });
     case "next":
     case "prev":
     case "goto": {

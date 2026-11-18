@@ -27,6 +27,8 @@ export interface RoomState {
   // NOTE: When the host shares lyrics timing, every device uses offsetMs instead of its own preference.
   offsetShared?: boolean;
   offsetMs?: number;
+  // NOTE: When the host allows it, a guest can pause the audio on their own phone from the lock screen or notification shade. Otherwise the audio restarts in step.
+  guestPause?: boolean;
 }
 
 export type Command =
@@ -39,7 +41,8 @@ export type Command =
   | { k: "prev" }
   | { k: "goto"; index: number }
   | { k: "rate"; rate: number }
-  | { k: "offset"; ms: number; shared: boolean };
+  | { k: "offset"; ms: number; shared: boolean }
+  | { k: "guestpause"; on: boolean };
 
 export type ClientMsg =
   | { t: "join"; id: string; hostToken?: string; helperToken?: string }
@@ -56,6 +59,8 @@ export type ServerMsg =
 
 /** Silence between the end of one aarti and the start of the next. */
 export const TRACK_GAP_MS = 4000;
+/** Longest single track a room accepts. It matches the idle expiry, so a very long recording still fits. */
+export const MAX_TRACK_MS = 12 * 60 * 60 * 1000;
 
 // NOTE: Playback speed is for checking lyric timing by ear and for slow reading practice.
 export const MAX_RATE = 4;

@@ -24,8 +24,8 @@ const MINUTE = 60_000;
 export const PASSCODE_POLICY: GuardPolicy = { limit: 8, windowMs: 15 * MINUTE, lockMs: 15 * MINUTE };
 /** Rooms created per client. Keeps one address from filling storage on an open deployment. */
 export const CREATE_POLICY: GuardPolicy = { limit: 20, windowMs: 60 * MINUTE, lockMs: 60 * MINUTE };
-/** Room lookups and socket joins per client. Slows down anyone guessing room codes. */
-export const PROBE_POLICY: GuardPolicy = { limit: 120, windowMs: MINUTE, lockMs: 5 * MINUTE };
+/** Lookups and joins that named a room which does not exist. Only these misses count, so phones reconnecting to a live room are never limited. */
+export const PROBE_POLICY: GuardPolicy = { limit: 30, windowMs: MINUTE, lockMs: 5 * MINUTE };
 
 const fresh = (now: number): GuardWindow => ({ count: 0, start: now, lockedUntil: 0 });
 

@@ -322,6 +322,9 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
             {audio.blocked && prefs.audio && (
               <button type="button" onClick={audio.unlock} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Tap to enable audio</button>
             )}
+            {audio.held && prefs.audio && room.status === "playing" && (
+              <button type="button" onClick={audio.resume} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Audio paused here. Tap to resume</button>
+            )}
           </div>
         </div>
 
@@ -469,6 +472,15 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
                 </span>
                 <input type="checkbox" checked={prefs.simple} onChange={(e) => { update({ simple: e.target.checked }); if (e.target.checked) setMenu(false); }} className="h-7 w-7 accent-[var(--accent)]" />
               </label>
+              {conn.isController && (
+                <label className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
+                  <span>
+                    <span className="block text-lg font-semibold">Guests can pause their audio</span>
+                    <span className="block text-sm text-dim">Off keeps every phone playing in step. On lets a guest pause their own audio from the lock screen and tap to resume.</span>
+                  </span>
+                  <input type="checkbox" checked={room.guestPause === true} onChange={(e) => conn.send({ k: "guestpause", on: e.target.checked })} className="h-7 w-7 accent-[var(--accent)]" />
+                </label>
+              )}
               {!conn.isController && (
               <div className="rounded-2xl border border-line bg-surface p-3">
                 <label className="flex items-center justify-between text-lg font-semibold" htmlFor="offset">

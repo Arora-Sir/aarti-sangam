@@ -41,6 +41,28 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     setBlocked(false);
   }, []);
 
+  /** Starts the audio at the room position from inside a tap. Used when a refresh left the browser refusing sound until the page is touched. */
+  const start = useCallback(() => {
+    const a = el.current;
+    const c = connRef.current;
+    if (!a || !c.room || c.room.status !== "playing") return unlock();
+    a.currentTime = positionMs(c.room, c.serverNow()) / 1000;
+    ownAt.current = Date.now();
+    resync.current = true;
+    a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+  }, [unlock]);
+
+  // NOTE: After a refresh the browser blocks sound until a real tap or key press. A touch only counts when the finger lifts, and a scroll or swipe never counts, so the listener waits for pointerup and keeps trying until the audio starts.
+  useEffect(() => {
+    if (!blocked) return;
+    document.addEventListener("pointerup", start);
+    document.addEventListener("keydown", start);
+    return () => {
+      document.removeEventListener("pointerup", start);
+      document.removeEventListener("keydown", start);
+    };
+  }, [blocked, start]);
+
   // NOTE: The lock screen, a headset button or the notification shade pause the element directly. That pauses the whole room for a host, a helper and any guest the host allowed. Otherwise the sync loop restarts the audio so the phone stays in step.
   useEffect(() => {
     const a = el.current;
@@ -198,5 +220,5 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     a.load();
   }, []);
 
-  return { blocked, failed, unlock, retry };
+  return { blocked, failed, unlock, start, retry };
 }

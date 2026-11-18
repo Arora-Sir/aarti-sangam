@@ -327,15 +327,16 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
               <button type="button" onClick={audio.retry} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Audio could not load. Tap to retry</button>
             )}
             {audio.blocked && !audio.failed && prefs.audio && (
-              <button type="button" onClick={audio.unlock} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Tap to enable audio</button>
+              <button type="button" onClick={audio.start} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Tap anywhere to play audio</button>
             )}
           </div>
         </div>
 
-        <footer onPointerDown={() => setPoke((n) => n + 1)} onTouchStart={(e) => { swipeFrom.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={(e) => { const from = swipeFrom.current; swipeFrom.current = null; const to = e.changedTouches[0]?.clientY; if (from === null || to === undefined) return; if (from - to > 20) showTools(); else if (to - from > 20) setTools(false); }} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
+        <footer onPointerDown={() => setPoke((n) => n + 1)} onTouchStart={(e) => { swipeFrom.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={(e) => { const from = swipeFrom.current; swipeFrom.current = null; const to = e.changedTouches[0]?.clientY; if (from === null || to === undefined) return; if (from - to > 20) showTools(); else if (to - from > 20) setTools(false); }} className={`relative touch-none border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
           {/* NOTE: On phones the transport sits above the reading buttons, which slide down out of view while the aarti plays and slide back on any scroll or touch. From the sm breakpoint everything shares one row and nothing folds. */}
-          {!tools && !prefs.simple && (
-            <button type="button" aria-label="Show text, theme and menu buttons" onClick={showTools} className="mx-auto -mt-1 mb-1 flex h-5 w-full items-center justify-center sm:hidden">
+          {!prefs.simple && (
+            // NOTE: The handle stays in both states. Swipe up or tap shows the reading buttons, swipe down or tap folds them away.
+            <button type="button" aria-label={tools ? "Hide text, theme and menu buttons" : "Show text, theme and menu buttons"} aria-expanded={tools} onClick={() => (tools ? setTools(false) : showTools())} className="mx-auto -mt-1 flex h-7 w-full items-center justify-center sm:hidden">
               <span className="h-1 w-12 rounded-full bg-dim/50" />
             </button>
           )}

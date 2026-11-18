@@ -104,6 +104,31 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
   );
 }
 
+/** Shown while the socket opens and the first room state arrives. A glowing om with rings spreading from it and three dots. */
+function Joining({ code }: { code: string }) {
+  return (
+    <main role="status" aria-live="polite" className="relative mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-7 overflow-hidden px-6 text-center">
+      <div className="relative flex h-44 w-44 items-center justify-center">
+        {[0, 0.9, 1.8].map((d) => (
+          <span key={d} aria-hidden="true" className="ripple absolute inset-0 rounded-full border-2 border-accent" style={{ animationDelay: `${d}s` }} />
+        ))}
+        <div className="breathe relative flex h-24 w-24 items-center justify-center rounded-3xl border border-line bg-surface text-6xl font-extrabold text-accent shadow-lg">ॐ</div>
+      </div>
+      <div className="rise">
+        <h1 className="text-2xl font-extrabold">Joining the pooja</h1>
+        <p className="mt-1 text-dim">
+          Room <span className="font-extrabold tracking-[0.25em] text-fg">{code}</span>
+        </p>
+      </div>
+      <div aria-hidden="true" className="flex gap-2">
+        {[0, 0.2, 0.4].map((d) => (
+          <span key={d} className="dot h-2.5 w-2.5 rounded-full bg-accent" style={{ animationDelay: `${d}s` }} />
+        ))}
+      </div>
+    </main>
+  );
+}
+
 function Room({ code, onHome, prefs, update }: { code: string; onHome: () => void; prefs: Prefs; update: (p: Partial<Prefs>) => void }) {
   const conn = useRoom(code);
   const [all, setAll] = useState<AartiMeta[] | null>(null);
@@ -126,7 +151,7 @@ function Room({ code, onHome, prefs, update }: { code: string; onHome: () => voi
       </main>
     );
   if (failed) return <p role="alert" className="p-6 text-accent">{failed}</p>;
-  if (!conn.room || !all) return <p className="p-6 text-dim">Joining room {code}</p>;
+  if (!conn.room || !all) return <Joining code={code} />;
   return conn.room.status === "lobby" ? (
     <Lobby conn={conn} code={code} all={all} prefs={prefs} update={update} />
   ) : (

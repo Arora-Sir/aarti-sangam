@@ -7,6 +7,8 @@ import { savedAudioUrl } from "./offline";
 export function useAudio(conn: RoomConn, code: string, slug: string | undefined, durationMs: number, enabled: boolean, serverAudio: boolean, localKey: string) {
   const el = useRef<HTMLAudioElement | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // NOTE: Set when the audio file itself cannot load, for example when the connection drops. A tap then reloads the file instead of retrying a play that cannot work.
+  const [failed, setFailed] = useState(false);
   const nudging = useRef(false);
   const lastSeek = useRef(0);
   const room = conn.room;
@@ -68,6 +70,7 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     };
     // NOTE: Starting after a seek takes a moment on a phone, so the first position is a little late. The audio is buffered by then, and a second seek lands almost at once, which closes the gap now instead of through a slow speed nudge.
     const onPlaying = () => {
+      setFailed(false);
       if (!resync.current) return;
       resync.current = false;
       const c = connRef.current;
@@ -77,13 +80,47 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     };
     a.addEventListener("pause", onPause);
     a.addEventListener("play", onPlay);
+    const onError = () => setFailed(true);
     a.addEventListener("playing", onPlaying);
+    a.addEventListener("error", onError);
     return () => {
       a.removeEventListener("pause", onPause);
       a.removeEventListener("play", onPlay);
       a.removeEventListener("playing", onPlaying);
+      a.removeEventListener("error", onError);
     };
   }, []);
+
+  // NOTE: The lock screen and the notification act through the media session. Handling the actions here means a press on a phone that is not driven by the room does nothing to the sound, instead of fighting the element. The state shown on the notification follows the room.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const ms = navigator.mediaSession;
+    const act = (status: "paused" | "playing", k: "play" | "pause") => () => {
+      const c = connRef.current;
+      if (!enabledRef.current || c.room?.status !== status) return;
+      if (!c.isController && c.room.guestPause !== true) return;
+      c.send({ k });
+    };
+    try {
+      ms.setActionHandler("play", act("paused", "play"));
+      ms.setActionHandler("pause", act("playing", "pause"));
+    } catch {
+      // NOTE: A browser that lacks the media session actions keeps the element level handling above.
+    }
+    return () => {
+      try {
+        ms.setActionHandler("play", null);
+        ms.setActionHandler("pause", null);
+      } catch {
+        // NOTE: Nothing to undo when the actions were never accepted.
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    navigator.mediaSession.playbackState = enabled && room ? (room.status === "playing" ? "playing" : "paused") : "none";
+  }, [enabled, room?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const a = el.current;
@@ -135,7 +172,7 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
         a.playbackRate = room.rate ?? 1;
         ownAt.current = Date.now();
         resync.current = true;
-        a.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+        a.play().then(() => setBlocked(false)).catch((e: unknown) => (e as Error).name === "NotAllowedError" ? setBlocked(true) : (e as Error).name === "NotSupportedError" && setFailed(true));
         return;
       }
       const action = driftAction(a.currentTime * 1000 - expectedMs, nudging.current);
@@ -152,5 +189,14 @@ export function useAudio(conn: RoomConn, code: string, slug: string | undefined,
     return () => clearInterval(timer);
   }, [enabled, room, slug, durationMs, serverNow]);
 
-  return { blocked, unlock };
+  /** Loads the audio file again. Runs from a tap, and the sync loop then starts it at the room position. */
+  const retry = useCallback(() => {
+    const a = el.current;
+    if (!a) return;
+    setFailed(false);
+    ownAt.current = Date.now();
+    a.load();
+  }, []);
+
+  return { blocked, failed, unlock, retry };
 }

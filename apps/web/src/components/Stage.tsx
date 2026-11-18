@@ -180,6 +180,8 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
   // Reading buttons fold away while the aarti plays so the lyrics get the room. Transport stays, and any touch on the footer brings them back.
   const [tools, setTools] = useState(true);
   const [poke, setPoke] = useState(0);
+  // NOTE: A swipe up on the footer, started on the grab handle or anywhere in the bar, brings the hidden reading buttons back like a tap does.
+  const swipeFrom = useRef<number | null>(null);
   const showTools = () => {
     setTools(true);
     setPoke((n) => n + 1);
@@ -321,13 +323,16 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
             {speed !== 1 && !conn.isController && <div className="rounded-full bg-accent-soft px-4 py-1.5 text-sm font-extrabold text-accent shadow">Speed {speed}x</div>}
             {room.status === "paused" && <div className="rounded-full bg-surface px-4 py-1.5 text-sm font-semibold text-dim shadow ring-1 ring-line">{conn.isController || room.guestPause ? "Paused" : "Paused by host"}</div>}
             {conn.error && <div role="alert" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent shadow">{conn.error}</div>}
-            {audio.blocked && prefs.audio && (
+            {audio.failed && prefs.audio && (
+              <button type="button" onClick={audio.retry} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Audio could not load. Tap to retry</button>
+            )}
+            {audio.blocked && !audio.failed && prefs.audio && (
               <button type="button" onClick={audio.unlock} className="pointer-events-auto rounded-full bg-accent px-4 py-1.5 text-sm font-extrabold text-on-accent shadow">Tap to enable audio</button>
             )}
           </div>
         </div>
 
-        <footer onPointerDown={() => setPoke((n) => n + 1)} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
+        <footer onPointerDown={() => setPoke((n) => n + 1)} onTouchStart={(e) => { swipeFrom.current = e.touches[0]?.clientY ?? null; }} onTouchEnd={(e) => { const from = swipeFrom.current; swipeFrom.current = null; const to = e.changedTouches[0]?.clientY; if (from !== null && to !== undefined && from - to > 20) showTools(); }} className={`relative border-t border-line bg-bg px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 short:pb-1 short:pt-1 ${prefs.simple && !conn.isController && !guestTransport ? "hidden" : ""}`}>
           {/* NOTE: On phones the transport sits above the reading buttons, which slide down out of view while the aarti plays and slide back on any scroll or touch. From the sm breakpoint everything shares one row and nothing folds. */}
           {!tools && !prefs.simple && (
             <button type="button" aria-label="Show text, theme and menu buttons" onClick={showTools} className="mx-auto -mt-1 mb-1 flex h-5 w-full items-center justify-center sm:hidden">

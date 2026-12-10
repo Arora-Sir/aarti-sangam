@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { SIZES, type Prefs, type Script, type Theme } from "../lib/prefs";
 import { Icon, IconButton } from "./ui";
 
@@ -34,11 +36,30 @@ export function TextControls({ prefs, update }: Props) {
 
 /** Bottom-right corner. Theme, script and the audio switch, the same for the host, helpers and guests. */
 export function ViewControls({ prefs, update, onAudio, audioMissing, script = true }: Props & { onAudio?: () => void; audioMissing?: () => void; script?: boolean }) {
+  // NOTE: One button cycles four themes, so its name and position are shown briefly after each tap.
+  const [named, setNamed] = useState(0);
+  useEffect(() => {
+    if (!named) return;
+    const timer = setTimeout(() => setNamed(0), 1600);
+    return () => clearTimeout(timer);
+  }, [named]);
+
   return (
     <div className="flex flex-1 gap-1.5 sm:flex-none sm:gap-2">
-      <IconButton className="flex-1 sm:flex-none" label={`Theme: ${THEME_LABEL[prefs.theme]}. Tap to change`} onClick={() => update({ theme: next(THEMES, prefs.theme) })}>
+      <IconButton className="flex-1 sm:flex-none" label={`Theme: ${THEME_LABEL[prefs.theme]}. Tap to change`} onClick={() => {
+        update({ theme: next(THEMES, prefs.theme) });
+        setNamed((n) => n + 1);
+      }}>
         <Icon name={prefs.theme === "white" ? "sunSolid" : prefs.theme === "light" ? "sun" : prefs.theme === "dark" ? "moon" : "contrast"} />
       </IconButton>
+      {named > 0 && createPortal(
+        <div role="status" className="pointer-events-none fixed inset-x-0 top-1/3 z-50 flex justify-center">
+          <span className="rounded-2xl border border-line bg-surface px-4 py-2 text-base font-semibold text-fg shadow-lg">
+            {THEME_LABEL[prefs.theme]} theme, {THEMES.indexOf(prefs.theme) + 1} of {THEMES.length}
+          </span>
+        </div>,
+        document.body,
+      )}
       {script && (
         <IconButton className="flex-1 sm:flex-none" label="Change script" onClick={() => update({ script: next(SCRIPTS, prefs.script) })}>
           <span className="text-base">{SCRIPT_LABEL[prefs.script]}</span>

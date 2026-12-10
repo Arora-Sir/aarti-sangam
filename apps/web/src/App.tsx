@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AartiMeta } from "@aarti/shared";
 import { loadIndex } from "./lib/content";
-import { usePrefs, type Prefs } from "./lib/prefs";
+import { startHostAudio, usePrefs, type Prefs } from "./lib/prefs";
 import { useRoom } from "./lib/useRoom";
 import { Lobby } from "./components/Lobby";
 import { Stage } from "./components/Stage";
@@ -46,6 +46,7 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
       localStorage.setItem("aarti-passcode", passcode);
       const { code: c, hostToken } = (await r.json()) as { code: string; hostToken: string };
       localStorage.setItem(`aarti-host-${c}`, hostToken);
+      startHostAudio();
       onOpen(c);
     } catch {
       setError("Could not create a room. Check your connection and try again.");

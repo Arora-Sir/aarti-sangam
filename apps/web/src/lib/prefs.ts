@@ -21,6 +21,20 @@ const THEME_COLOR: Record<Theme, string> = { white: "#ffffff", light: "#fbf6ea",
 const KEY = "aarti-prefs";
 const DEFAULTS: Prefs = { size: 2, bold: false, theme: "light", script: "both", offsetMs: 0, audio: false, simple: false };
 
+const HOSTED_KEY = "aarti-hosted";
+
+/** A first time host starts with audio on. A later choice to mute is kept. */
+export function startHostAudio() {
+  try {
+    if (localStorage.getItem(HOSTED_KEY)) return;
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
+    localStorage.setItem(KEY, JSON.stringify({ ...stored, audio: true }));
+    localStorage.setItem(HOSTED_KEY, "1");
+  } catch {
+    // NOTE: With storage blocked the host turns audio on with the speaker button.
+  }
+}
+
 function read(): Prefs {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;

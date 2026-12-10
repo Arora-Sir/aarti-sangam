@@ -86,7 +86,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   // NOTE: The key is the connecting address, so a private window, cleared storage or another browser does not reset a lockout.
   const client = clientKey(req.headers.get("cf-connecting-ip") ?? (url.hostname === "localhost" ? "local" : null));
 
-  if (url.pathname === "/api/config") return json({ passcode: !!env.FAMILY_PASSCODE });
+  // NOTE: The hint is a deployment setting, so no family detail lives in the source code.
+  if (url.pathname === "/api/config") return json({ passcode: !!env.FAMILY_PASSCODE, hint: env.PASSCODE_HINT ?? "" });
 
   if (url.pathname === "/api/room" && req.method === "POST") {
     if (foreignOrigin(req, url)) return json({ error: "origin" }, 403);

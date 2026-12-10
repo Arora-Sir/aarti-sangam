@@ -18,6 +18,7 @@ export interface Env {
   ASSETS: Fetcher;
   /** When set, creating a room needs this passcode. Joining a room never does. */
   FAMILY_PASSCODE?: string;
+  PASSCODE_HINT?: string;
 }
 
 interface Secrets {

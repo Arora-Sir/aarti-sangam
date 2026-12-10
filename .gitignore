@@ -43,3 +43,6 @@ apps/worker/wrangler.public.jsonc
 content/aartis/*/lyrics.pdf-order.txt
 apps/web/public/robots.txt
 apps/web/public/_headers
+
+# Early private planning note
+implementation_plan.md

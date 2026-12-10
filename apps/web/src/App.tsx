@@ -20,11 +20,15 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsPasscode, setNeedsPasscode] = useState(false);
+  const [hint, setHint] = useState("");
   const [passcode, setPasscode] = useState(() => localStorage.getItem("aarti-passcode") ?? "");
   const [credits, setCredits] = useState<AartiMeta[] | null>(null);
 
   useEffect(() => {
-    fetch("/api/config").then((r) => r.json() as Promise<{ passcode: boolean }>).then((c) => setNeedsPasscode(c.passcode)).catch(() => undefined);
+    fetch("/api/config").then((r) => r.json() as Promise<{ passcode: boolean; hint?: string }>).then((c) => {
+      setNeedsPasscode(c.passcode);
+      setHint(c.hint ?? "");
+    }).catch(() => undefined);
   }, []);
 
   const create = async () => {
@@ -72,7 +76,7 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
         {needsPasscode && (
           <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password" autoComplete="off" aria-label="Family passcode" placeholder="Family passcode to host" className="h-12 rounded-2xl border border-line bg-surface px-4 text-center text-lg font-semibold" />
         )}
-        {needsPasscode && <p className="text-center text-sm text-dim">Hint: ask the host</p>}
+        {needsPasscode && hint && <p className="text-center text-sm text-dim">Hint: {hint}</p>}
         <button type="button" disabled={busy || (needsPasscode && !passcode)} onClick={create} className="h-14 rounded-2xl bg-accent text-xl font-extrabold text-on-accent shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60">
           {busy ? "Creating room" : "Host a pooja"}
         </button>

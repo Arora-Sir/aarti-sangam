@@ -72,7 +72,6 @@ The repository never contains recordings, and the recommended public deployment 
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The system and its key design decisions |
 | [CREDITS.md](CREDITS.md) | Every video, artist and tool |
 | [AGENTS.md](AGENTS.md) | Rules for AI agents working in the repository |
-| [implementation_plan.md](implementation_plan.md) | The original plan, phases and decisions |
 
 ## Known gaps
 

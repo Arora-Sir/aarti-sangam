@@ -51,6 +51,8 @@ The build records whether any audio shipped. With no audio, the app is lyrics on
 2. **Private family site.** Copy `apps/worker/wrangler.family.example.jsonc` to `apps/worker/wrangler.family.jsonc` (git-ignored), set your hostname, put the `.mp3` files in `media/` and run `pnpm run deploy:family`. The build asks search engines to skip this site. Pick a hostname one level below your domain, for example `aartifamily.example.com`, because the free certificate covers only one level.
 3. **Family passcode (optional).** Run `pnpm --filter @aarti/worker exec wrangler secret put FAMILY_PASSCODE -c wrangler.family.jsonc` and type a passcode when asked. Opening a room then needs the passcode. Relatives joining with a room code never need it.
 
+To show family members a reminder under the passcode box, add `"vars": { "PASSCODE_HINT": "your hint" }` to your git-ignored wrangler file. Anyone who opens the site can read the hint, so keep it vague.
+
 Anyone can also add recordings they already own from their own phone with Menu, My audio. The files stay on that phone and the server never sees them. The lyrics are timed to the recordings listed in Credits, so a different recording of the same aarti drifts.
 
 Share the family link only with people you trust, because the recordings belong to their owners. Both sites are separate Workers with their own rooms.

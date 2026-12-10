@@ -24,15 +24,16 @@ const DEFAULTS: Prefs = { size: 2, bold: false, theme: "light", script: "both", 
 const HOSTED_KEY = "aarti-hosted";
 
 /** A first time host starts with audio on. A later choice to mute is kept. */
-export function startHostAudio() {
+export function startHostAudio(update: (patch: Partial<Prefs>) => void) {
   try {
     if (localStorage.getItem(HOSTED_KEY)) return;
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
-    localStorage.setItem(KEY, JSON.stringify({ ...stored, audio: true }));
     localStorage.setItem(HOSTED_KEY, "1");
   } catch {
     // NOTE: With storage blocked the host turns audio on with the speaker button.
+    return;
   }
+  // NOTE: The change goes through the live preferences, so the speaker button shows it without a reload.
+  update({ audio: true });
 }
 
 function read(): Prefs {

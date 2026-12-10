@@ -15,7 +15,7 @@ const CODE_RE = /^\/r\/([A-Za-z2-9]{5})\/?$/;
 // NOTE: The timing studio plays ungated audio, which only the local development Worker allows.
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 
-function Home({ onOpen }: { onOpen: (code: string) => void }) {
+function Home({ onOpen, update }: { onOpen: (code: string) => void; update: (patch: Partial<Prefs>) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ function Home({ onOpen }: { onOpen: (code: string) => void }) {
       localStorage.setItem("aarti-passcode", passcode);
       const { code: c, hostToken } = (await r.json()) as { code: string; hostToken: string };
       localStorage.setItem(`aarti-host-${c}`, hostToken);
-      startHostAudio();
+      startHostAudio(update);
       onOpen(c);
     } catch {
       setError("Could not create a room. Check your connection and try again.");
@@ -181,5 +181,5 @@ export function App() {
   // NOTE: Preferences are applied here so the home screen follows the saved theme as well.
   const { prefs, update } = usePrefs();
   if (studio && LOCAL) return <Studio slug={studio[1] as string} onBack={() => go("/")} />;
-  return match ? <Room key={match[1]} code={(match[1] as string).toUpperCase()} onHome={() => go("/")} prefs={prefs} update={update} /> : <Home onOpen={(c) => go(`/r/${c}`)} />;
+  return match ? <Room key={match[1]} code={(match[1] as string).toUpperCase()} onHome={() => go("/")} prefs={prefs} update={update} /> : <Home onOpen={(c) => go(`/r/${c}`)} update={update} />;
 }

@@ -55,6 +55,8 @@ To show family members a reminder under the passcode box, add `"vars": { "PASSCO
 
 Anyone can also add recordings they already own from their own phone with Menu, My audio. The files stay on that phone and the server never sees them. The lyrics are timed to the recordings listed in Credits, so a different recording of the same aarti drifts.
 
+To release both together, `pnpm run release` runs the tests and the type check, then deploys the public site and the family site from the same code, so the two never drift apart.
+
 Share the family link only with people you trust, because the recordings belong to their owners. Both sites are separate Workers with their own rooms.
 
 ### Not a developer?
@@ -84,7 +86,7 @@ To use your own domain, add a route to `apps/worker/wrangler.jsonc`:
 
 The domain must already be a Cloudflare zone on your account. Cloudflare creates the DNS record when the Worker is deployed.
 
-To keep a private hostname out of a public fork, copy `apps/worker/wrangler.jsonc` to `apps/worker/wrangler.custom.jsonc`, add the route there, and set `"workers_dev": false` so the default `workers.dev` address stops serving. The custom file is git-ignored. Deploy it with `pnpm run deploy:custom`.
+To keep a private hostname out of a public fork, put it in one of the two git-ignored files described in "Lyrics only and private audio" and deploy with `pnpm run deploy:family` or `pnpm run deploy:public`. Both example files set `"workers_dev": false`, so the default `workers.dev` address stops serving.
 
 The `workers.dev` address contains the handle of the account email, so turning it off also keeps that handle out of shared links.
 

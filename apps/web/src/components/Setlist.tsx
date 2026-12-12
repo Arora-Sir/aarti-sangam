@@ -21,10 +21,21 @@ interface RowProps {
   canEdit: boolean;
   current: boolean;
   onToggle: () => void;
+  /** Set for a ticked row the host may open, so a tap on its title plays that aarti now. */
+  onOpen?: () => void;
 }
 
-function Row({ meta, checked, canEdit, current, onToggle }: RowProps) {
+function Row({ meta, checked, canEdit, current, onToggle, onOpen }: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: meta.slug, disabled: !canEdit });
+  const names = (
+    <>
+      <span className={`block truncate text-lg font-semibold leading-tight ${checked ? "text-fg" : "text-dim"}`}>{meta.titleHi}</span>
+      <span className="block truncate text-sm text-dim">
+        {meta.titleEn}
+        {meta.kind === "bhajan" && <span className="ml-2 rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent">Chalisa</span>}
+      </span>
+    </>
+  );
   return (
     <li
       ref={setNodeRef}
@@ -39,13 +50,13 @@ function Row({ meta, checked, canEdit, current, onToggle }: RowProps) {
         <span className="w-2" />
       )}
       {canEdit && <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Include ${meta.titleEn}`} className="h-6 w-6 accent-[var(--accent)]" />}
-      <div className="min-w-0 flex-1">
-        <div className={`truncate text-lg font-semibold leading-tight ${checked ? "text-fg" : "text-dim"}`}>{meta.titleHi}</div>
-        <div className="truncate text-sm text-dim">
-          {meta.titleEn}
-          {meta.kind === "bhajan" && <span className="ml-2 rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent">Chalisa</span>}
-        </div>
-      </div>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} aria-label={`Go to ${meta.titleEn}`} aria-current={current ? "true" : undefined} className="min-w-0 flex-1 rounded-xl py-1 text-left">
+          {names}
+        </button>
+      ) : (
+        <div className="min-w-0 flex-1">{names}</div>
+      )}
       <span className="pr-1 text-sm tabular-nums text-dim">{meta.durationMs ? fmt(meta.durationMs) : ""}</span>
     </li>
   );
@@ -57,10 +68,12 @@ interface Props {
   canEdit: boolean;
   currentSlug?: string;
   onChange: (slugs: string[]) => void;
+  /** When given, the host can tap a ticked aarti to jump straight to it. */
+  onOpen?: (slug: string) => void;
 }
 
 /** Pick and reorder aartis in one list. Every row can be dragged, and unticked rows stay dimmed in their place. */
-export function Setlist({ all, selected, canEdit, currentSlug, onChange }: Props) {
+export function Setlist({ all, selected, canEdit, currentSlug, onChange, onOpen }: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 6 } }),
@@ -99,15 +112,20 @@ export function Setlist({ all, selected, canEdit, currentSlug, onChange }: Props
   const rows = canEdit ? order : selected;
   const sel = new Set(selected);
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <SortableContext items={rows} strategy={verticalListSortingStrategy}>
-        <ol className="flex flex-col gap-2">
-          {rows.map((slug) => {
-            const meta = bySlug.get(slug);
-            return meta ? <Row key={slug} meta={meta} checked={sel.has(slug)} canEdit={canEdit} current={slug === currentSlug} onToggle={() => toggle(slug)} /> : null;
-          })}
-        </ol>
-      </SortableContext>
-    </DndContext>
+    <>
+      {canEdit && onOpen && <p className="mb-2 text-sm text-dim">Tap an aarti to play it now. Drag the handle to change the order.</p>}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={rows} strategy={verticalListSortingStrategy}>
+          <ol className="flex flex-col gap-2">
+            {rows.map((slug) => {
+              const meta = bySlug.get(slug);
+              return meta ? (
+                <Row key={slug} meta={meta} checked={sel.has(slug)} canEdit={canEdit} current={slug === currentSlug} onToggle={() => toggle(slug)} onOpen={canEdit && onOpen && sel.has(slug) ? () => onOpen(slug) : undefined} />
+              ) : null;
+            })}
+          </ol>
+        </SortableContext>
+      </DndContext>
+    </>
   );
 }

@@ -32,7 +32,7 @@ Every device measures its clock offset to the room, so each one computes the sam
 
 | For everyone | For the host and helpers |
 | --- | --- |
-| Synchronised lyrics with the current line and sung words highlighted | Start, pause, skip, seek and reorder for the whole room |
+| Synchronised lyrics with the current line and sung words highlighted | Start, pause, skip, jump to any aarti, seek and reorder for the whole room |
 | Devanagari and Roman script, four themes, text size and bold on every device | Tap a lyric line to move everyone there, with a seven second Undo |
 | Per-device lyrics timing for Bluetooth delay | A speed button from 0.5x to 4x for checking timing by ear |
 | A people button that lists who is connected by role | A helper link so one relative can share control |

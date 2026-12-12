@@ -252,6 +252,12 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
     const rect = e.currentTarget.getBoundingClientRect();
     jump("Jumped in the timeline", { k: "seek", ms: Math.round(((e.clientX - rect.left) / rect.width) * duration) });
   };
+  // NOTE: Goto acts like next and previous, so a paused room stays paused at the start of that aarti and a playing room keeps playing.
+  const openAarti = (slug: string) => {
+    const index = room.setlist.findIndex((t) => t.slug === slug);
+    if (index < 0 || index === room.index) return;
+    jump(`Jumped to ${all.find((m) => m.slug === slug)?.titleEn ?? "another aarti"}`, { k: "goto", index });
+  };
   const pushSetlist = (slugs: string[]) =>
     conn.send({ k: "setlist", setlist: slugs.map((s) => ({ slug: s, durationMs: durationOf(all.find((m) => m.slug === s) as AartiMeta) })) });
 
@@ -259,7 +265,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
     <div className="flex h-full flex-col lg:flex-row">
       <aside className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line p-5 lg:flex">
         <div className="text-sm font-semibold text-dim">Room {code}</div>
-        <Setlist all={all} selected={room.setlist.map((t) => t.slug)} canEdit={conn.isController} currentSlug={meta.slug} onChange={pushSetlist} />
+        <Setlist all={all} selected={room.setlist.map((t) => t.slug)} canEdit={conn.isController} currentSlug={meta.slug} onChange={pushSetlist} onOpen={openAarti} />
       </aside>
 
       <section className="flex min-h-0 flex-1 flex-col">
@@ -504,7 +510,7 @@ export function Stage({ conn, code, all, prefs, update, hasAudio }: Props) {
               )}
               <div>
                 <h3 className="mb-2 text-xl font-extrabold">Setlist</h3>
-                <Setlist all={all} selected={room.setlist.map((t) => t.slug)} canEdit={conn.isController} currentSlug={meta.slug} onChange={pushSetlist} />
+                <Setlist all={all} selected={room.setlist.map((t) => t.slug)} canEdit={conn.isController} currentSlug={meta.slug} onChange={pushSetlist} onOpen={(slug) => { openAarti(slug); setMenu(false); }} />
               </div>
               <p className="hidden text-sm text-dim sm:block">
                 Keys: Space play or pause, Z undo, arrows skip aarti or line, plus and minus text size, B bold, T theme, S script, A audio, M menu.

@@ -32,8 +32,9 @@ The pace report in step 5 only notices words that are spoken too fast. A line ca
 2. A flag is a lead and not a verdict, because Whisper is weak on sung Hindi. Notes and held syllables often cause flags on lines that are right. A repeated phrase may come back once.
 3. For a real lead, write the other wording you suspect and run `python tools/try_lyric_candidates.py 11-example 42 "other wording"`. The wording the singer really sings scores closest to zero. A gap of about 0.1 or more is clear evidence. A smaller gap means the audio cannot tell them apart, so listen to that stretch.
 4. Fix the line in `lyrics.hi.txt` and `lyrics.roman.txt`, then run step 4 again so the word timings follow.
+5. For words that are written but not sung, run `tools/.venv/Scripts/python.exe tools/check_unsung_words.py 11-example`. It scores every word against the separated vocals and lists the lines where two or more words in a row score badly. Singers often sing only the first half of a line the first time and the whole line the second time, so the first row of such a pair is the usual finding. Confirm it with `check_lyrics_audio.py`, which should hear the same words missing, and by ear. Then cut the unsung words from `lyrics.hi.txt`, `lyrics.roman.txt` and `timings.json` together.
 
-Follow the recording, not a published text. Recordings drop and add words, and printed versions differ from each other. In the first full audit of all ten aartis this method found a wrong phrase in the Ganesh and in the Ambe Gauri lyrics and confirmed the one a listener had heard in the Laxmi lyrics. Each had been written from a printed text and not from the singing.
+Follow the recording, not a published text. Recordings drop and add words, and printed versions differ from each other. In the first full audit of all ten aartis these checks found a wrong phrase in the Ganesh and in the Ambe Gauri lyrics, confirmed the one a listener had heard in the Laxmi lyrics, and found ten lines where only the first half is sung the first time. Each had been written from a printed text and not from the singing.
 
 ## Getting the sung order right
 

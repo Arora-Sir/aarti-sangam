@@ -24,6 +24,17 @@ Ask me to confirm the Hindi lyrics before you align them.
 6. **Credit the source.** Add the video to the table in `CREDITS.md` with the artist named in the video title and the channel.
 7. **Check it in a room.** Run `pnpm build` and `pnpm dev:worker`, host a room, start the pooja and watch the new aarti. When the lines match the audio, set `lyricsReviewed` to `true` in its `meta.json`.
 
+## Checking the words against the audio
+
+The pace report in step 5 only notices words that are spoken too fast. A line can have a wrong word and still pass it, so run the audio check as well.
+
+1. `python tools/check_lyrics_audio.py 11-example` listens to every line and flags the ones whose written words are not what is sung. It needs the `faster-whisper` package and a local copy of the Whisper small model, and it takes roughly five to ten seconds for every line, so a whole aarti needs a few minutes.
+2. A flag is a lead and not a verdict, because Whisper is weak on sung Hindi. Notes and held syllables often cause flags on lines that are right. A repeated phrase may come back once.
+3. For a real lead, write the other wording you suspect and run `python tools/try_lyric_candidates.py 11-example 42 "other wording"`. The wording the singer really sings scores closest to zero. A gap of about 0.1 or more is clear evidence. A smaller gap means the audio cannot tell them apart, so listen to that stretch.
+4. Fix the line in `lyrics.hi.txt` and `lyrics.roman.txt`, then run step 4 again so the word timings follow.
+
+Follow the recording, not a published text. Recordings drop and add words, and printed versions differ from each other. In the first full audit of all ten aartis this method found a wrong phrase in the Ganesh and in the Ambe Gauri lyrics and confirmed the one a listener had heard in the Laxmi lyrics. Each had been written from a printed text and not from the singing.
+
 ## Getting the sung order right
 
 A written text rarely matches the recording line for line, because recordings repeat lines and skip verses. Two tools find the real order from the audio.

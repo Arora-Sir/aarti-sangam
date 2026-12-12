@@ -41,6 +41,7 @@ apps/worker/wrangler.public.jsonc
 # Intermediate PDF-order backups written by tools/resequence.py
 content/aartis/*/lyrics.pdf-order.txt
 apps/web/public/robots.txt
+apps/web/public/sitemap.xml
 apps/web/public/_headers
 
 # Early private planning note

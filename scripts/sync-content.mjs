@@ -59,11 +59,22 @@ const headers = [
   "  Strict-Transport-Security: max-age=31536000",
 ];
 // NOTE: A private family site also asks search engines to skip it.
+// NOTE: A public site welcomes search engines, keeps them off the API and media paths, and lists its page when --site=https://host is given.
+const site = process.argv.find((a) => a.startsWith("--site="))?.slice(7).replace(/\/$/, "");
 if (process.argv.includes("--noindex")) {
   writeFileSync(join(publicDir, "robots.txt"), ["User-agent: *", "Disallow: /", ""].join("\n"));
+  rmSync(join(publicDir, "sitemap.xml"), { force: true });
   headers.push("  X-Robots-Tag: noindex, nofollow");
   console.log("search engines: asked to skip this site (--noindex)");
 } else {
-  rmSync(join(publicDir, "robots.txt"), { force: true });
+  const robots = ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /media/"];
+  if (site) {
+    robots.push("", `Sitemap: ${site}/sitemap.xml`);
+    writeFileSync(join(publicDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}/</loc></url>\n</urlset>\n`);
+  } else {
+    rmSync(join(publicDir, "sitemap.xml"), { force: true });
+  }
+  writeFileSync(join(publicDir, "robots.txt"), [...robots, ""].join("\n"));
+  console.log(site ? `search engines: welcome, sitemap for ${site}` : "search engines: welcome, no sitemap (no --site)");
 }
 writeFileSync(join(publicDir, "_headers"), [...headers, ""].join("\n"));
